@@ -1356,19 +1356,19 @@ function rememberSalesmanDismissed(){
   try{window.localStorage.setItem('riva-salesman-dismissed','1')}catch(e){}
 }
 var PRODUCT_KEYS={
- 1:['থ্রি-পিস','থ্রি পিস','three-piece','three piece','3 piece','3piece','3pis','threepiece','এমব্রয়ডারি','embroidery','কামিজ','kameez'],
+ 1:['থ্রি-পিস','থ্রি পিস','three-piece','three piece','3 piece','3piece','3pis','threepiece','কামিজ','kameez','সালোয়ার','salwar'],
  2:['শাড়ি','saree','sari','সিল্ক','silk','শাড়ি'],
- 3:['নীল','blue','nil','ফ্রক','frock','প্রিন্ট','print'],
- 4:['পার্টি','party','লেহেঙ্গা','lehenga','মেরুন','maroon','বিয়ের','wedding'],
- 5:['ল্যাভেন্ডার','lavender','ফ্লোরাল','floral'],
- 6:['বোরকা','borka','abaya','হিজাব','hijab','আবায়া','burqa'],
+ 3:['নীল','blue','nil','ফ্রক','frock','প্রিন্ট','print','কুর্তি','kurti'],
+ 4:['লেহেঙ্গা','lehenga','মেরুন','maroon','গাউন','gown'],
+ 5:['ল্যাভেন্ডার','lavender','ফ্লোরাল','floral','কুর্তি','kurti'],
+ 6:['বোরকা','borka','borkha','abaya','হিজাব','hijab','আবায়া','burqa'],
  7:['ব্যাগ','bag','হ্যান্ডব্যাগ','handbag','পার্স','purse'],
  8:['চুড়ি','churi','bangle','ঝুমকা','jhumka','গয়না','goyona','jewellery','jewelry','কানের দুল','earring','kaner dul']
 };
 var PNAME_BL={1:'beguni embroidery three-piece',2:'beguni silk saree',3:'nil print frock kurti',4:'maroon party lehenga',5:'lavender floral kurti',6:'kalo-beguni borka set',7:'beguni ladies handbag',8:'sonali churi o jhumka set'};
 var PDESC_BL={1:'Garho beguni kamij e sonali embroidery, lavender orna o matching pant.',2:'Sonali parer beguni silk saree, utsober sajer jonno.',3:'Nil-sada print er lomba frock kurti, protidiner aramdayok saj.',4:'Sonali kajer maroon lehenga, biye o party-r jonno jholomole saj.',5:'Halka lavender phuler print kurti sada pant soho.',6:'Beguni embroidery-r kalo borka matching hijab soho.',7:'Sonali chain er beguni handbag, jekono sajer sathe mananshoi.',8:'Sonali churi ar jhumka kaner duler sundor set.'};
 /* conversation memory: what was shown, what was asked, what the bot just asked back */
-var convo={last:0,shown:{},intentCount:{},pickIdx:{},budget:0,occasion:'',misses:0,greeted:false,pending:'',name:''};
+var convo={last:0,shown:{},intentCount:{},pickIdx:{},budget:0,occasion:'',misses:0,greeted:false,pending:'',name:'',lastBot:''};
 var lastInputWasVoice=false,recogLangUsed='';
 function pick(key,arr){
   if(!arr||!arr.length)return '';
@@ -1382,7 +1382,7 @@ function chatLangOf(text){return /[\u0980-\u09FF]/.test(text)?'bn':'en'} /* voic
 function detectLang(raw){
   if(/[\u0980-\u09FF]/.test(raw))return 'bn';
   var t=' '+raw.toLowerCase()+' ';
-  var bl=[' koto',' dam',' ache',' chai',' dekhao',' dekhaw',' apu',' vai',' bhai',' kivabe',' kibhabe',' korbo',' lagbe',' taka',' takay',' moddhe',' jonno',' sundor',' bhalo',' valo',' pochondo',' arekta',' onno',' nibo',' kinbo',' kemon',' achen',' assalamu',' dhonnobad',' hobe',' den ',' din ',' bolen',' janaben',' ekta',' eta',' oita',' size ache',' delivery charge koto',' order korbo',' cash on',' borka',' saree-r',' kurti-r'];
+  var bl=[' koto',' dam',' ache',' chai',' dekhao',' dekhaw',' apu',' vai',' bhai',' kivabe',' kibhabe',' korbo',' lagbe',' taka',' takay',' moddhe',' jonno',' sundor',' bhalo',' valo',' pochondo',' arekta',' onno',' nibo',' kinbo',' kemon',' achen',' assalamu',' dhonnobad',' hobe',' den ',' din ',' bolen',' janaben',' ekta',' eta',' oita',' size ache',' delivery charge koto',' order korbo',' cash on',' borka',' saree-r',' kurti-r',' parbe',' parben',' parbo',' koro',' korun',' amar ',' check kor',' pabo',' jabe',' naki',' keno',' kokhon',' kothay',' ami ',' tumi ',' apni ',' bolbo',' bolo',' bolun',' bujhi',' khujchi',' chaichi',' dekhi',' janen',' hoyeche',' hoise',' hobe ki',' ache ki',' cancel kor',' change kor',' bujhlam',' shunlam',' abar bolo'];
   for(var i=0;i<bl.length;i++)if(t.indexOf(bl[i])>-1)return 'bl';
   return 'en';
 }
@@ -1415,6 +1415,7 @@ function msgBubble(text,who,label){
 }
 function addMsg(text,who){
   who=who||'bot';
+  if(who==='bot'&&text&&text!=='•••')convo.lastBot=text;
   /* during a call the model's words carry their name, just as the
      customer's voice words carry "আপনি" — both sides in writing */
   var label=(who==='bot'&&callActive)?(lang==='bn'?MODELS[model].nameBn:MODELS[model].nameEn):'';
@@ -1567,7 +1568,19 @@ function salesmanReply(raw){
   /* Bengali speech heard through the English recognition fallback comes
      back as English-looking text; still answer in Bengali */
   if(lastInputWasVoice&&lang==='bn'&&cl==='en'&&/^en/.test(recogLangUsed))cl='bn';
-  var text=' '+raw.toLowerCase()+' ';
+  if(!/[a-zA-Z\u0980-\u09FF]/.test(raw))cl=lang; /* a bare number/ID follows the site language */
+  /* match on a normalised copy: common spelling variants and the
+     mistakes speech recognition makes must not turn a clear question
+     into a wrong answer (শারি/শাড়ী = শাড়ি, বোরখা = বোরকা, অডার = অর্ডার) */
+  var norm=raw.toLowerCase()
+    .replace(/শাড়ী|শারি|সাড়ি/g,'শাড়ি').replace(/বোরখা/g,'বোরকা')
+    .replace(/কুর্তী/g,'কুর্তি').replace(/থ্রিপিস|থ্রি পিস/g,'থ্রি-পিস')
+    .replace(/ডেলিভারী/g,'ডেলিভারি').replace(/অডার/g,'অর্ডার')
+    .replace(/প্রাইজ/g,'প্রাইস').replace(/কালার/g,'রঙ')
+    .replace(/হইছে|হইসে/g,'হয়েছে').replace(/পারবা/g,'পারবে')
+    .replace(/করবা/g,'করবে').replace(/কীভাবে/g,'কিভাবে')
+    .replace(/ট্র্যাকিং/g,'ট্র্যাক').replace(/\s+/g,' ');
+  var text=' '+norm+' ';
   var words=raw.trim().split(/\s+/).filter(Boolean);
   var has=function(){for(var i=0;i<arguments.length;i++)if(text.indexOf(arguments[i])>-1)return true;return false};
   var digits=raw.replace(/[০-৯]/g,function(c){return '০১২৩৪৫৬৭৮৯'.indexOf(c)});
@@ -1586,7 +1599,7 @@ function salesmanReply(raw){
     if(allMatched.indexOf(PRODUCTS[2])<0)allMatched.push(PRODUCTS[2],PRODUCTS[4]);
   }
   var one=(best>0&&matched.length===1)?matched[0]:null;
-  var asksPrice=has('দাম','price','কত টাকা','how much','cost','koto taka','dam koto','koto dam');
+  var asksPrice=has('দাম','price','কত টাকা','how much','cost','koto taka','dam koto','koto dam','প্রাইস','মূল্য','কত করে','কত পড়বে','রেট কত',' dam ','price koto','কত টাকায়');
   var again=function(intent){
     return bump(intent)>1?pick('again'+cl,L(cl,
       ['জি, আবার বলছি — ','হ্যাঁ, মনে আছে — ','অবশ্যই, শুনুন — ','আচ্ছা, আরেকবার বলি — '],
@@ -1606,6 +1619,569 @@ function salesmanReply(raw){
     else addMsg(L(cl,'এই আইডিতে এই ডিভাইসে করা কোনো অর্ডার পাইনি। অর্ডার আইডি ও মোবাইল নম্বর দিয়ে ট্র্যাকিং অংশে চেষ্টা করুন, অথবা ফেসবুক পেজে আইডি পাঠিয়ে আপডেট জেনে নিন।',
       'I could not find an order with that ID on this device. Try the tracking section with your order ID and mobile number, or message our Facebook page with the ID for an update.',
       'Ei ID te ei device e kora kono order paini. Order ID o mobile number diye tracking ongshe chesta korun, othoba Facebook page e ID pathiye update jene nin.'),'bot');
+    return;
+  }
+
+  /* ---- answer the question that was actually asked ----
+     These checks run before the general sales flow, because a direct
+     question (order check, cart, a compound price+delivery question,
+     a colour the item does not come in, maths, the date...) used to
+     fall through to an unrelated sales line. Whatever is asked, the
+     reply must be about that thing. */
+  var orderCtx=has('অর্ডার','order','পার্সেল','parcel');
+  var latestOrder=lastOrder||null;
+  if(!latestOrder){var _oids=Object.keys(orders);if(_oids.length)latestOrder=orders[_oids[_oids.length-1]]}
+  function orderStatusReply(o){
+    bump('track');
+    addMsg(L(cl,'হ্যাঁ, চেক করে বলছি। আপনার অর্ডার '+o.id+' পেয়েছি। অবস্থা: নিশ্চিতকরণের অপেক্ষায় — আমরা ফোনে নিশ্চিত করবো, মোবাইলটা চালু রাখুন। সম্ভাব্য ডেলিভারি: '+etaText(o.zone,o.date)+'। ডেলিভারিতে পরিশোধযোগ্য (COD): '+money(o.total)+'। নিচে পুরো ট্র্যাকিং দেখাচ্ছি।',
+      'Yes, let me check. I found your order '+o.id+'. Status: awaiting confirmation — we will confirm by phone, so keep your mobile on. Estimated delivery: '+etaText(o.zone,o.date)+'. Payable on delivery (COD): '+money(o.total)+'. Showing the full tracking below.',
+      'Ha, check kore bolchi. Apnar order '+o.id+' peyechi. Obostha: nischitkaraner opekkhay — amra phone e nischit korbo, mobile ta chalu rakhun. Somvabbo delivery: '+etaText(o.zone,o.date)+'. Delivery te porishodh (COD): '+money(o.total)+'. Niche puro tracking dekhacchi.'),'bot');
+    $('trackId').value=o.id;$('trackPhone').value=o.phone;trackedOrder=o;renderTracking(o);flashSection('#track .track-box');
+  }
+  function askOrderId(){
+    bump('track');
+    addMsg(L(cl,'হ্যাঁ, অবশ্যই চেক করতে পারবো। আপনার অর্ডার আইডিটা এখানে লিখুন (যেমন RF-XXXXXX — অর্ডার করার পর যেটা পেয়েছিলেন), আমি সাথে সাথে অবস্থা বলে দিচ্ছি। আইডি মনে না থাকলে অর্ডারের মোবাইল নম্বরটা লিখুন, অথবা নিচের ট্র্যাকিং অংশে আইডি ও নম্বর বসান।',
+      'Yes, of course I can check. Type your order ID here (like RF-XXXXXX, the one you got after ordering) and I will tell you its status right away. If you do not remember the ID, type the mobile number used for the order, or enter both in the tracking section below.',
+      'Ha, obosshoi check korte parbo. Apnar order ID ta ekhane likhun (jemon RF-XXXXXX), ami sathe sathe obostha bole dicchi. ID mone na thakle order er mobile number ta likhun.'),'bot');
+    addChatActions([
+      {label:L(cl,'ট্র্যাকিং অংশে যান','Go to tracking','Tracking ongshe jan'),fn:function(){flashSection('#track .track-box')}},
+      {label:L(cl,'ফেসবুক পেজ খুলুন','Open Facebook page','Facebook page khulun'),fn:function(){window.open('https://www.facebook.com/share/1D7tVPNYR6/','_blank')}}
+    ]);
+    flashSection('#track .track-box');
+  }
+
+  /* repeat what was just said */
+  if(has('আবার বল','আরেকবার বল','বুঝিনি','বুঝি নাই','বুঝতে পারিনি','শুনিনি','শুনতে পাইনি','repeat','say again','abar bolo','bujhini','ধীরে বল','আস্তে বল','speak slowly')){
+    bump('repeat');
+    if(convo.lastBot)addMsg(L(cl,'আবার বলছি — ','Let me say it again — ','Abar bolchi — ')+convo.lastBot,'bot');
+    else addMsg(L(cl,'জি, বলুন তো কী জানতে চান — দাম, ডেলিভারি, অর্ডার চেক, নাকি কোনো প্রোডাক্ট?','Sure, tell me what you would like to know — price, delivery, order check, or a product?','Ji, bolun to ki jante chan — dam, delivery, order check, naki kono product?'),'bot');
+    return;
+  }
+
+  /* maths and percentage, answered as maths — not as a price list */
+  var pctM=digits.match(/(\d+(?:\.\d+)?)\s*(?:টাকার|takar|এর)?\s*(\d+(?:\.\d+)?)\s*%/);
+  if(pctM&&has('ছাড়','discount','কত','হবে','বাদ')){
+    bump('math');var base=+pctM[1],pct=+pctM[2],off=Math.round(base*pct/100);
+    addMsg(L(cl,money(base)+'-এর '+pct+'% ছাড় মানে '+money(off)+' কম, দিতে হবে '+money(base-off)+'।',
+      pct+'% off '+money(base)+' is '+money(off)+' less, so you pay '+money(base-off)+'.',
+      money(base)+'-er '+pct+'% chhar mane '+money(off)+' kom, dite hobe '+money(base-off)+'.'),'bot');
+    return;
+  }
+  var mathM=digits.match(/(\d+(?:\.\d+)?)\s*([+\-*\/x×÷])\s*(\d+(?:\.\d+)?)/);
+  if(mathM&&!has('মধ্যে','বাজেট','budget','under')&&(words.length<=7||has('কত হয়','সমান','যোগ','বিয়োগ','গুণ','ভাগ','হিসাব'))){
+    bump('math');var ma=+mathM[1],mb=+mathM[3],mop=mathM[2],mres=null;
+    if(mop==='+')mres=ma+mb;else if(mop==='-')mres=ma-mb;
+    else if(mop==='*'||mop==='x'||mop==='×')mres=ma*mb;
+    else if(mb!==0)mres=ma/mb;
+    if(mres===null)addMsg(L(cl,'শূন্য দিয়ে ভাগ করা যায় না। অন্য হিসাব থাকলে বলুন।','Division by zero is not possible. Ask me another calculation.','Shunno diye bhag kora jay na.'),'bot');
+    else addMsg(ma+' '+mop+' '+mb+' = '+(Math.round(mres*100)/100)+L(cl,'। আর কিছু জানতে চাইলে বলুন।','. Anything else?','. Ar kichu jante chaile bolun.'),'bot');
+    return;
+  }
+
+  /* date, day and time from the customer's own device */
+  if(has('কয়টা বাজে','কটা বাজে','সময় কত','what time','koyta baje')){
+    bump('time');
+    addMsg(L(cl,'এখন সময় '+new Date().toLocaleTimeString('bn-BD',{hour:'numeric',minute:'2-digit'})+'।',
+      'It is now '+new Date().toLocaleTimeString('en-GB',{hour:'numeric',minute:'2-digit'})+'.',
+      'Ekhon somoy '+new Date().toLocaleTimeString('en-GB',{hour:'numeric',minute:'2-digit'})+'.'),'bot');
+    return;
+  }
+  if(has('আজ কত তারিখ','আজকের তারিখ','কি বার','কী বার','আজ কি বার','what day','today date','aj koto tarikh')){
+    bump('date');
+    addMsg(L(cl,'আজ '+new Date().toLocaleDateString('bn-BD',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'।',
+      'Today is '+new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'.',
+      'Aj '+new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'.'),'bot');
+    return;
+  }
+
+  /* order: cancel, change details, or check status — the exact
+     question from the customer's screenshot ("আমার অর্ডার তুমি চেক
+     করতে পারবে") must get an order answer, nothing else */
+  if(orderCtx&&has('বাতিল','cancel','ক্যানসেল','batil')){
+    bump('cancel');
+    addMsg(L(cl,'অর্ডার বাতিল করতে চাইলে ফেসবুক পেজে অর্ডার আইডি'+(latestOrder?' ('+latestOrder.id+')':'')+' লিখে জানান, অথবা নিশ্চিতকরণের ফোন এলে তখনই বাতিল বলে দিন — পার্সেল পাঠানোর আগেই বাতিল হয়ে যাবে।',
+      'To cancel, message our Facebook page with your order ID'+(latestOrder?' ('+latestOrder.id+')':'')+', or tell us when the confirmation call comes — it will be cancelled before dispatch.',
+      'Order batil korte chaile Facebook page e order ID likhe janan, othoba nischitkaraner phone ele tokhoni batil bole din.'),'bot');
+    fbAction();return;
+  }
+  if(has('ঠিকানা বদল','ঠিকানা পরিবর্তন','নম্বর বদল','ভুল ঠিকানা','ভুল নম্বর','address change','change address','change number','thikana bodol')){
+    bump('change');
+    addMsg(L(cl,'ঠিকানা বা নম্বর বদলাতে ফেসবুক পেজে অর্ডার আইডি'+(latestOrder?' ('+latestOrder.id+')':'')+'সহ সঠিক তথ্যটা পাঠিয়ে দিন, পার্সেল পাঠানোর আগেই ঠিক করে দেওয়া হবে। নিশ্চিতকরণের ফোনেও বলতে পারবেন।',
+      'To change your address or number, message our Facebook page with your order ID'+(latestOrder?' ('+latestOrder.id+')':'')+' and the correct details — it will be fixed before dispatch. You can also say it on the confirmation call.',
+      'Thikana ba number bodlate Facebook page e order ID soho sothik tottho ta pathiye din.'),'bot');
+    fbAction();return;
+  }
+  var orderCheck=orderCtx&&has('চেক','check','দেখ','status','অবস্থা','কোথায়','kothay','where','কনফার্ম','confirm','হয়েছে','পেয়েছেন','পেয়েছ','আসবে','কবে','ট্র্যাক','track','খবর','আপডেট','update','জানতে চাই','পারবে','পারবেন','parbe','parben','করতে পার');
+  var myOrderOnly=has('আমার অর্ডার','amar order','my order')&&!has('করতে চাই','করবো','korbo','korte chai','কিনতে','নিতে চাই');
+  if(orderCheck||myOrderOnly||has('পার্সেল কবে','পার্সেল কোথায়','parcel kobe','where is my parcel')){
+    if(latestOrder)orderStatusReply(latestOrder);else askOrderId();
+    return;
+  }
+  /* a mobile number typed in chat: look the order up by it */
+  var phoneM=digits.match(/(01[3-9]\d{8})/);
+  if(phoneM&&(orderCtx||words.length<=4||has('নম্বর','number','মোবাইল','phone'))&&!has('কিনতে','নিতে চাই','অর্ডার করবো','order korbo')){
+    bump('track');var byPhone=null;
+    Object.keys(orders).forEach(function(k){if(orders[k].phone===phoneM[1])byPhone=orders[k]});
+    if(byPhone)orderStatusReply(byPhone);
+    else{
+      addMsg(L(cl,'এই নম্বরে এই ডিভাইসে করা কোনো অর্ডার পাইনি। অর্ডার আইডিটা (RF-XXXXXX) লিখুন, আমি চেক করে বলছি — অথবা ফেসবুক পেজে আইডি পাঠিয়ে আপডেট জেনে নিন।',
+        'I found no order on this device for that number. Type your order ID (RF-XXXXXX) and I will check it — or message our Facebook page with the ID for an update.',
+        'Ei number e ei device e kora kono order paini. Order ID ta likhun, ami check kore bolchi.'),'bot');
+      fbAction();
+    }
+    return;
+  }
+
+  /* cart, checkout, account, wishlist */
+  if(has('কার্টে যোগ','কার্টে দাও','কার্টে রাখ','add to cart','cart e jog','cart e dao')){
+    var cp=one||lastP;bump('cart-add');
+    if(cp){addCart(cp.id,'M',1);noteShown(cp);
+      addMsg(L(cl,pname(cp,cl)+' কার্টে যোগ করে দিলাম। চেকআউট করতে কার্ট বাটনে চাপুন, অথবা বলুন আর কী দেখাবো।',
+        'Added the '+pname(cp,cl)+' to your cart. Tap the cart button to check out, or tell me what else to show you.',
+        pname(cp,cl)+' cart e jog kore dilam. Checkout korte cart button e chapun.'),'bot');
+      addChatActions([{label:L(cl,'কার্ট দেখুন','View cart','Cart dekhun'),fn:function(){openCart()}}]);
+    }else addMsg(L(cl,'কোনটা কার্টে যোগ করবো? প্রোডাক্টের নামটা বলুন, যোগ করে দিচ্ছি।','Which item shall I add? Tell me the product name and I will add it.','Konta cart e jog korbo? Product er nam ta bolun.'),'bot');
+    return;
+  }
+  if(has('কার্ট','cart')&&has('কি আছে','কী আছে','দেখাও','দেখি','মোট','কত','খালি','show','total','ki ache')){
+    bump('cart');var cItems=cartList(),cSub=cartSubtotal();
+    if(!cItems.length){
+      addMsg(L(cl,'আপনার কার্ট এখন খালি। পছন্দের আইটেমটা বলুন, ছবিসহ দেখিয়ে কার্টে যোগ করে দিচ্ছি।',
+        'Your cart is empty right now. Name an item you like and I will show it and add it for you.',
+        'Apnar cart ekhon khali. Pochonder item ta bolun, cart e jog kore dicchi.'),'bot');
+      showList([PRODUCTS[0],PRODUCTS[1],PRODUCTS[4]],cl,L(cl,'জনপ্রিয় কয়েকটা দেখুন:','Have a look at a few popular ones:','Jonopriyo koyekta dekhun:'));
+    }else{
+      addMsg(L(cl,'কার্টে আছে:\n','In your cart:\n','Cart e ache:\n')
+        +cItems.map(function(i){var p=byId(i.id);return '• '+pname(p,cl)+' ('+(cl==='bn'?'সাইজ':'Size')+' '+i.size+') × '+i.qty+' = '+money(p.price*i.qty)}).join('\n')
+        +'\n'+L(cl,'মোট: '+money(cSub)+(cSub>=FREE_ABOVE?' — ডেলিভারি সম্পূর্ণ ফ্রি।':' — আর '+money(FREE_ABOVE-cSub)+' কিনলেই ডেলিভারি ফ্রি।'),
+          'Total: '+money(cSub)+(cSub>=FREE_ABOVE?' — delivery is completely free.':' — add '+money(FREE_ABOVE-cSub)+' more for free delivery.'),
+          'Mot: '+money(cSub)+(cSub>=FREE_ABOVE?' — delivery sompurno free.':' — ar '+money(FREE_ABOVE-cSub)+' kinlei delivery free.')),'bot');
+      addChatActions([
+        {label:L(cl,'কার্ট দেখুন','View cart','Cart dekhun'),fn:function(){openCart()}},
+        {label:L(cl,'চেকআউট করুন','Check out','Checkout korun'),fn:function(){closeChat();openCheckout()}}
+      ]);
+    }
+    return;
+  }
+  if(has('চেকআউট','checkout')){
+    bump('checkout');
+    if(cartList().length){
+      addMsg(L(cl,'চেকআউটে নাম, মোবাইল নম্বর, ঠিকানা আর ডেলিভারি এলাকা দিলেই অর্ডার হয়ে যাবে, অর্ডার আইডিও পাবেন। নিচের বাটনে চাপ দিন।',
+        'At checkout, enter your name, mobile number, address and delivery area to place the order and get your order ID. Tap the button below.',
+        'Checkout e nam, mobile number, thikana ar delivery elaka dilei order hoye jabe. Nicher button e chap din.'),'bot');
+      addChatActions([{label:L(cl,'চেকআউটে যান','Go to checkout','Checkout e jan'),fn:function(){closeChat();openCheckout()}}]);
+    }else{
+      addMsg(L(cl,'চেকআউটের আগে কার্টে একটা আইটেম যোগ করতে হবে। তারপর চেকআউটে নাম, মোবাইল নম্বর, ঠিকানা আর ডেলিভারি এলাকা দিলেই অর্ডার হয়ে যাবে। কোনটা নিতে চান বলুন, যোগ করে দিচ্ছি।',
+        'You need an item in your cart before checkout. Then at checkout, enter your name, mobile number, address and delivery area to place the order. Tell me which item you want and I will add it.',
+        'Checkout er age cart e ekta item jog korte hobe. Tarpor checkout e nam, mobile, thikana dilei order hoye jabe.'),'bot');
+      showList([PRODUCTS[0],PRODUCTS[1],PRODUCTS[4]],cl,L(cl,'জনপ্রিয় কয়েকটা দেখুন:','Have a look at a few popular ones:','Jonopriyo koyekta dekhun:'));
+    }
+    return;
+  }
+  if(has('লগইন','login','রেজিস্ট্রেশন','register','অ্যাকাউন্ট','account','প্রোফাইল','profile','পাসওয়ার্ড','password')){
+    bump('account');
+    addMsg(has('পাসওয়ার্ড ভুলে','forgot password','password bhule')
+      ?L(cl,'প্রোফাইলটা এই সেশনের জন্যই থাকে, তাই পাসওয়ার্ড ভুলে গেলে নতুন করে রেজিস্ট্রেশন করলেই হবে — নাম আর মোবাইল দিলেই প্রোফাইল তৈরি, পরের অর্ডারে অটো-ফিল হবে।',
+        'The profile lasts for this session, so if you forgot the password just register again — name and mobile create the profile, and it auto-fills your next order.',
+        'Profile ta ei session er jonnoi thake, tai password bhule gele notun kore registration korlei hobe.')
+      :L(cl,'রেজিস্ট্রেশন করলে নাম আর মোবাইল দিয়ে প্রোফাইল তৈরি হবে, চেকআউটে অটো-ফিল হবে আর আমার অর্ডার দেখতে পারবেন। নিচের বাটনে চাপ দিন।',
+        'Registering creates a profile with your name and mobile; it auto-fills checkout and lets you view your orders. Tap the button below.',
+        'Registration korle nam ar mobile diye profile toiri hobe, checkout e auto-fill hobe.'),'bot');
+    addChatActions([{label:L(cl,'প্রোফাইল খুলুন','Open profile','Profile khulun'),fn:function(){if(typeof showAccountView==='function')showAccountView(profile?'profile':'register')}}]);
+    return;
+  }
+  if(has('উইশলিস্ট','wishlist','পছন্দের তালিকা')){
+    bump('wishlist');var wIds=Object.keys(wish).filter(function(k){return wish[k]});
+    addMsg(wIds.length
+      ?L(cl,'পছন্দের তালিকায় '+wIds.length+'টি আইটেম আছে: '+wIds.map(function(id){return pname(byId(+id),cl)}).join(', ')+'।',
+        'Your wishlist has '+wIds.length+' item(s): '+wIds.map(function(id){return pname(byId(+id),cl)}).join(', ')+'.',
+        'Pochonder talikay '+wIds.length+'ti item ache.')
+      :L(cl,'পছন্দের তালিকা এখন খালি। প্রোডাক্টের হার্ট বাটনে চাপ দিলে তালিকায় যোগ হবে।',
+        'Your wishlist is empty. Tap the heart button on a product to add it.',
+        'Pochonder talika ekhon khali. Product er heart button e chap dile jog hobe.'),'bot');
+    return;
+  }
+
+  /* switch salesman / who the model is / language */
+  var wantMaleModel=has('রিয়ানকে','ছেলে সেলসম্যান','ছেলেটাকে','male salesman','riyan ke','chele salesman');
+  var wantFemaleModel=has('ইরাকে','মেয়ে সেলসম্যান','মেয়েটাকে','female salesman','ira ke','meye salesman');
+  if((wantMaleModel||wantFemaleModel)&&has('দাও','ডাক','চাই','কথা বলতে','আসুক','dao','chai','kotha bolte')){
+    bump('model');if(typeof setModel==='function')setModel(wantMaleModel?'male':'female');
+    addMsg(wantMaleModel
+      ?L(cl,'আসসালামু আলাইকুম, আমি রিয়ান — Riva Fashion-এর ছেলে সেলসম্যান। এখন থেকে আমিই কথা বলবো, বলুন কী সাহায্য করতে পারি?','Hello, I am Riyan, the male salesman at Riva Fashion. I will talk with you now — how can I help?','Assalamu alaikum, ami Riyan. Ekhon theke ami-i kotha bolbo, bolun ki sahajjo korte pari?')
+      :L(cl,'আসসালামু আলাইকুম, আমি ইরা — Riva Fashion-এর মেয়ে সেলসম্যান। এখন থেকে আমিই কথা বলবো, বলুন কী সাহায্য করতে পারি?','Hello, I am Ira, the female salesman at Riva Fashion. I will talk with you now — how can I help?','Assalamu alaikum, ami Ira. Ekhon theke ami-i kotha bolbo, bolun ki sahajjo korte pari?'),'bot');
+    return;
+  }
+  if(has('তুমি ছেলে না মেয়ে','তুমি কি মানুষ','তুমি কি রোবট','তুমি কি ai','are you human','are you a robot','সত্যিকারের মানুষ','tumi ki manush')){
+    bump('identity');var idMale=(typeof model!=='undefined'&&model==='male');
+    addMsg(L(cl,'আমি '+(idMale?'রিয়ান':'ইরা')+', Riva Fashion-এর AI সেলসম্যান। দোকানের সব আইটেম, দাম, ডেলিভারি আর অর্ডারের ব্যাপারে আমি সাহায্য করি। মানুষের সাথে কথা বলতে চাইলে ফেসবুক পেজে মেসেজ করুন।',
+      'I am '+(idMale?'Riyan':'Ira')+', the AI salesman at Riva Fashion. I help with items, prices, delivery and orders. To talk to a person, message our Facebook page.',
+      'Ami '+(idMale?'Riyan':'Ira')+', Riva Fashion-er AI salesman. Manusher sathe kotha bolte chaile Facebook page e message korun.'),'bot');
+    return;
+  }
+  if(has('ইংরেজিতে বল','english e bolo','speak english','english please')){
+    bump('language');setLang('en');
+    addMsg('Of course, I will speak English now. What would you like to know — a product, its price, delivery, or your order?','bot');
+    return;
+  }
+  if(has('বাংলায় বল','banglay bolo','speak bangla','speak bengali')){
+    bump('language');setLang('bn');
+    addMsg('অবশ্যই, এখন থেকে বাংলায় বলছি। বলুন, কী জানতে চান — প্রোডাক্ট, দাম, ডেলিভারি, নাকি অর্ডার?','bot');
+    return;
+  }
+  if(has('কল কিভাবে','ভিডিও কল','video call','মাইক কাজ','মাইক্রোফোন কাজ','শুনতে পাচ্ছি না','শোনা যাচ্ছে না','mic kaj','কথা বলতে চাই')){
+    bump('call-help');
+    addMsg(L(cl,'সবুজ "ভিডিও কলে কথা বলুন" বাটনে চাপ দিন, ব্রাউজার মাইক্রোফোনের অনুমতি চাইলে Allow করুন — তাহলেই মুখে কথা বলতে পারবেন, আপনার কথা লেখা হয়ে আসবে আর আমি উত্তর দেবো। মাইক কাজ না করলে সাইটটা Chrome ব্রাউজারে খুলুন, অথবা এখানে লিখে জিজ্ঞাসা করুন।',
+      'Tap the green "Start video call" button and choose Allow when the browser asks for the microphone — then you can talk, your words will appear as text, and I will reply. If the mic does not work, open the site in Chrome, or type here.',
+      'Sobuj video call button e chap din, browser microphone er onumoti chaile Allow korun — taholei mukhe kotha bolte parben.'),'bot');
+    return;
+  }
+
+  /* complaints, refund, guarantee, care, measurements */
+  if(has('অভিযোগ','complaint','প্রতারণা','ঠকিয়েছেন','খারাপ পণ্য','নষ্ট পণ্য','ভুল পণ্য','ovijog')){
+    bump('complaint');
+    addMsg(L(cl,'দুঃখিত, এমনটা হওয়ার কথা নয়। পার্সেল পাওয়ার সময় রাইডারের সামনে চেক করে নিন — ত্রুটিপূর্ণ বা ভুল পণ্য হলে সাথে সাথে জানান, বদলি পাঠিয়ে দেওয়া হবে। অর্ডার আইডি দিয়ে ফেসবুক পেজে মেসেজ করলেও দোকান থেকে সরাসরি ব্যবস্থা নেওয়া হবে।',
+      'Sorry, that should not happen. Please check the parcel in front of the rider — if an item is faulty or wrong, tell us right away and a replacement will be sent. You can also message our Facebook page with your order ID.',
+      'Dukkhito, emonta howar kotha noy. Trutipurno ba bhul ponno hole sathe sathe janan, bodli pathiye dewa hobe.'),'bot');
+    fbAction();return;
+  }
+  if(has('রিফান্ড','refund','টাকা ফেরত','taka ferot')){
+    bump('refund');
+    addMsg(L(cl,'আমাদের পেমেন্ট ক্যাশ অন ডেলিভারি — পার্সেল চেক করে পছন্দ হলেই টাকা দেবেন, তাই আগে টাকা আটকে থাকার ঝামেলা নেই। ত্রুটিপূর্ণ বা ভুল সাইজের পণ্য হলে বদলি পাঠানো হবে। অন্য কোনো কারণে ফেরতের ব্যাপারে অর্ডার আইডি দিয়ে ফেসবুক পেজে মেসেজ করুন।',
+      'We take Cash on Delivery — check the parcel and pay only when you are happy, so no money gets stuck in advance. Faulty or wrong-size items are replaced. For any other return matter, message our Facebook page with your order ID.',
+      'Amader payment cash on delivery — parcel check kore pochondo holei taka deben. Trutipurno ponno hole bodli pathano hobe.'),'bot');
+    fbAction();return;
+  }
+  if(has('গ্যারান্টি','ওয়ারেন্টি','warranty','guarantee','অরিজিনাল','original','আসল কিনা')){
+    bump('guarantee');
+    addMsg(L(cl,'ছবিতে যেমন দেখছেন, হাতে পেয়েও তেমনই পাবেন — পার্সেল চেক করে তারপর টাকা দেবেন। ত্রুটি থাকলে বদলি পাঠিয়ে দেওয়া হবে, তাই নিশ্চিন্তে অর্ডার করুন।',
+      'What you see in the photo is what you will receive — check the parcel first, then pay. If anything is faulty, a replacement will be sent.',
+      'Chhobite jemon dekhchen, hate peyeo temoni paben — parcel check kore tarpor taka deben.'),'bot');
+    return;
+  }
+  if(has('ধোয়া','wash','যত্ন','রঙ উঠবে','রং উঠবে')){
+    bump('care');var careP=one||lastP;
+    addMsg((careP?pdesc(careP,cl)+' ':'')+L(cl,'যত্নের জন্য হালকা ডিটারজেন্টে আলাদা করে ধুয়ে ছায়ায় শুকান, তাহলেই রঙ আর কাপড় ভালো থাকবে।',
+      'For care, wash separately with mild detergent and dry in the shade to keep the colour and fabric good.',
+      'Jotner jonno halka detergent e alada kore dhuye chhayay shukan.'),'bot');
+    if(careP)addChatCard(careP,cl);
+    return;
+  }
+  if(has('লম্বা কত','বুকের মাপ','length','chest','ইঞ্চি','inch','মাপ কত')){
+    bump('measure');var measP=one||lastP;
+    addMsg(L(cl,'পোশাকে S, M, L, XL সাইজ আছে। নির্দিষ্ট ইঞ্চি মাপটা পেজে দেওয়া নেই — সঠিক মাপ জানতে ফেসবুক পেজে মেসেজ করুন, দোকান থেকে বলে দেওয়া হবে। সাধারণত যেই সাইজ পরেন, সেটাই নিলে ঠিক হবে।',
+      'Clothing comes in S, M, L and XL. Exact inch measurements are not listed on the page — message our Facebook page for the precise measurement. Your usual size should fit well.',
+      'Poshake S, M, L, XL size ache. Nirdisto inch map ta page e dewa nei — Facebook page e message korun.'),'bot');
+    if(measP)addChatCard(measP,cl);
+    fbAction();return;
+  }
+
+  /* items this shop does not sell, and shop-policy questions */
+  var notSold=[
+    ['জুতা','জুতো','স্যান্ডেল','shoes','sandal'],['শার্ট','shirt'],['পাঞ্জাবি','panjabi'],
+    ['টি-শার্ট','t-shirt'],['বাচ্চাদের','বাচ্চা','kids','children'],['ছেলেদের','পুরুষদের','for men'],
+    ['কসমেটিক','মেকআপ','লিপস্টিক','makeup','cosmetic'],['ঘড়ি','sunglass','সানগ্লাস'],
+    ['ল্যাপটপ','laptop'],['খাবার','food'],['ওষুধ','medicine']
+  ];
+  for(var ns=0;ns<notSold.length;ns++){
+    var nsHit=false;for(var nk=0;nk<notSold[ns].length;nk++)if(text.indexOf(notSold[ns][nk])>-1)nsHit=true;
+    if(nsHit){
+      bump('not-sold');
+      addMsg(L(cl,'দুঃখিত, সেটা আমাদের কাছে নেই। আমরা লেডিস থ্রি-পিস, শাড়ি, কুর্তি, পার্টি ড্রেস, বোরকা, হ্যান্ডব্যাগ আর গয়না বিক্রি করি। কোনটা দেখাবো বলুন তো?',
+        'Sorry, we do not sell that. We have ladies three-piece sets, sarees, kurtis, party dresses, abayas, handbags and jewellery. Which shall I show you?',
+        'Dukkhito, seta amader kache nei. Amra ladies three-piece, saree, kurti, party dress, borka, handbag ar goyona bikri kori.'),'bot');
+      addChatActions([
+        {label:L(cl,'শাড়ি দেখুন','Show saree','Saree dekhun'),fn:function(){salesmanReply(L(cl,'শাড়ি','saree','saree'))}},
+        {label:L(cl,'সব আইটেম','All items','Sob item'),fn:function(){salesmanReply(L(cl,'সব আইটেম দেখাও','show all items','sob item dekhao'))}}
+      ]);
+      return;
+    }
+  }
+  if(has('পাইকারি','wholesale','বাল্ক','রিসেলার','reseller','paikari')){
+    bump('wholesale');
+    addMsg(L(cl,'পাইকারি বা বেশি পরিমাণে নেওয়ার ব্যাপারে ফেসবুক পেজে মেসেজ করুন, দোকান থেকে সরাসরি জানিয়ে দেওয়া হবে। এখানে খুচরা দামে অফার চলছে।',
+      'For wholesale or bulk orders, message our Facebook page and the shop will reply directly. Retail offers are running here.',
+      'Paikari ba beshi porimane newar bepare Facebook page e message korun.'),'bot');
+    fbAction();return;
+  }
+  if(has('কিস্তি','installment','বাকিতে','kisti')){
+    bump('installment');
+    addMsg(L(cl,'কিস্তিতে দেওয়া হয় না — পেমেন্ট ক্যাশ অন ডেলিভারি, পার্সেল হাতে পেয়ে পুরো টাকা দেবেন। আগে কোনো টাকা পাঠাতে হবে না।',
+      'We do not offer instalments — payment is Cash on Delivery, the full amount when the parcel arrives. No advance needed.',
+      'Kisti te dewa hoy na — payment cash on delivery, parcel hate peye puro taka deben.'),'bot');
+    return;
+  }
+  if(has('গিফট র‍্যাপ','gift wrap','মোড়ক করে')){
+    bump('wrap');
+    addMsg(L(cl,'গিফট মোড়কের ব্যাপারে ফেসবুক পেজে অর্ডারের সময় জানিয়ে দিন, দোকান থেকে ব্যবস্থা করা যাবে কিনা বলে দেওয়া হবে। উপহারের জন্য সুন্দর আইটেম দেখাই?',
+      'For gift wrapping, mention it on our Facebook page when ordering and the shop will confirm. Shall I show you lovely gift items?',
+      'Gift moroker bepare Facebook page e order er somoy janiye din.'),'bot');
+    fbAction();return;
+  }
+  if(has('নতুন কালেকশন','new collection','আবার আসবে','restock','notun collection')){
+    bump('new');
+    addMsg(L(cl,'এখনকার কালেকশনেই অফার চলছে, জনপ্রিয়গুলো দেখাচ্ছি। নতুন কালেকশনের খবর ফেসবুক পেজে পাবেন।',
+      'An offer is running on the current collection; let me show the popular ones. News of new collections is on our Facebook page.',
+      'Ekhonkar collection ei offer cholche, jonopriyo gulo dekhacchi.'),'bot');
+    showList([PRODUCTS[0],PRODUCTS[1],PRODUCTS[3]],cl,L(cl,'এগুলো এখন সবচেয়ে বেশি চলছে:','These are selling the most right now:','Egulo ekhon sobcheye beshi cholche:'));
+    return;
+  }
+  if(has('জরুরি','আজকেই পাবো','urgent','same day','তাড়াতাড়ি পাঠান','joruri')){
+    bump('urgent');
+    addMsg(L(cl,'ঢাকার ভিতরে ডেলিভারি ২৪–৪৮ ঘণ্টা, বাইরে ২–৪ দিন। আজকেই পৌঁছানোর নিশ্চয়তা দিতে পারছি না — জরুরি হলে অর্ডারের পর ফেসবুক পেজে জানিয়ে দিন, দোকান থেকে যত দ্রুত সম্ভব পাঠানোর চেষ্টা করা হবে।',
+      'Delivery takes 24–48 hours inside Dhaka and 2–4 days outside. I cannot promise same-day arrival — if it is urgent, tell our Facebook page after ordering and the shop will try to dispatch as fast as possible.',
+      'Dhaka-r bhitore delivery 24–48 ghonta, baire 2–4 din. Joruri hole Facebook page e janiye din.'),'bot');
+    fbAction();return;
+  }
+  if(has('কোন কুরিয়ার','কুরিয়ার কোনটা','রাইডার কখন','courier')){
+    bump('courier');
+    addMsg(L(cl,'হোম ডেলিভারি হবে — রাইডার আপনার ঠিকানায় যাওয়ার আগে ফোনে যোগাযোগ করবেন, মোবাইলটা চালু রাখুন।',
+      'It is home delivery — the rider will call you before reaching your address, so keep your mobile on.',
+      'Home delivery hobe — rider apnar thikanay jawar age phone e jogajog korben.'),'bot');
+    return;
+  }
+  if(has('অফার কবে শেষ','কতদিন অফার','offer sesh','offer kobe')){
+    bump('offer-end');
+    addMsg(L(cl,'অফারটা এখন চলছে, শেষের নির্দিষ্ট তারিখটা আমি জানি না — পছন্দেরটা থাকতে থাকতেই অর্ডার করে ফেলুন, এই দাম পরে নাও থাকতে পারে।',
+      'The offer is running now; I do not know its exact end date — order your favourite while it lasts, as this price may not stay.',
+      'Offer ta ekhon cholche, shesher nirdisto tarikh ta ami jani na — pochonder ta thakte thaktei order kore felun.'),'bot');
+    return;
+  }
+  if(has('কয়টা আছে','কত পিস আছে','how many left','koyta ache')){
+    bump('stock-qty');var sqP=one||lastP;
+    addMsg(sqP
+      ?L(cl,pname(sqP,cl)+' এখন পাওয়া যাচ্ছে। ঠিক কয়টা বাকি আছে সেটা এখানে দেখা যাচ্ছে না — পছন্দ হলে দেরি না করে অর্ডার করে ফেলুন।',
+        'The '+pname(sqP,cl)+' is available now. The exact remaining quantity is not shown here — if you like it, order without delay.',
+        pname(sqP,cl)+' ekhon pawa jacche. Pochondo hole deri na kore order kore felun.')
+      :L(cl,'কোন আইটেমটার কথা বলছেন? নামটা বলুন, আছে কিনা বলে দিচ্ছি।','Which item do you mean? Tell me the name and I will check.','Kon item tar kotha bolchen? Nam ta bolun.'),'bot');
+    if(sqP)addChatCard(sqP,cl);
+    return;
+  }
+
+  /* general questions: answered honestly, never with a sales line */
+  if(has('জোকস','কৌতুক','joke','হাসাও')){
+    bump('joke');
+    addMsg(pick('joke'+cl,L(cl,
+      ['এক কাস্টমার বললেন, "শাড়িটা এত সুন্দর যে আয়নাও লজ্জা পেয়ে গেল!" এবার বলুন, আপনার জন্য কোনটা দেখাবো?','দর্জি বললেন, "মাপ ঠিক আছে, শুধু কাপড়টাই একটু কম পড়েছে!" হা হা। এবার কেনাকাটায় ফিরি — কী দেখাবো?'],
+      ['A customer said, "This saree is so beautiful the mirror felt shy!" Now, what shall I show you?'],
+      ['Ek customer bollen, "Saree ta eto sundor je aynao lojja peye gelo!" Ebar bolun, apnar jonno konta dekhabo?'])),'bot');
+    return;
+  }
+  if(has('আবহাওয়া','বৃষ্টি হবে','weather','abohawa')){
+    bump('weather');
+    addMsg(L(cl,'আবহাওয়ার খবরটা এখান থেকে দেখতে পারছি না, দুঃখিত। তবে কেনাকাটার ব্যাপারে সব বলতে পারবো — কী দেখাবো বলুন।',
+      'Sorry, I cannot check the weather from here. But I can help with all your shopping — what shall I show you?',
+      'Abohawar khobor ta ekhan theke dekhte parchi na, dukkhito.'),'bot');
+    return;
+  }
+  if(has('আজকের খবর','সংবাদ','খেলার খবর','ম্যাচের','news','score')){
+    bump('news');
+    addMsg(L(cl,'লাইভ খবরটা এখান থেকে দেখতে পারছি না, দুঃখিত। দোকানের ব্যাপারে যেকোনো প্রশ্ন করুন, ঠিক উত্তর দিচ্ছি।',
+      'Sorry, I cannot check live news from here. Ask me anything about the shop and I will answer properly.',
+      'Live khobor ta ekhan theke dekhte parchi na, dukkhito.'),'bot');
+    return;
+  }
+  var gk=[
+    [['বাংলাদেশের রাজধানী','capital of bangladesh'],['বাংলাদেশের রাজধানী ঢাকা।','The capital of Bangladesh is Dhaka.','Bangladesh er rajdhani Dhaka.']],
+    [['জাতীয় ফুল','national flower'],['বাংলাদেশের জাতীয় ফুল শাপলা।','The national flower of Bangladesh is the water lily (shapla).','Bangladesh er jatiyo phul shapla.']],
+    [['জাতীয় ফল','national fruit'],['বাংলাদেশের জাতীয় ফল কাঁঠাল।','The national fruit of Bangladesh is jackfruit.','Bangladesh er jatiyo phol kanthal.']],
+    [['জাতীয় পাখি','national bird'],['বাংলাদেশের জাতীয় পাখি দোয়েল।','The national bird of Bangladesh is the magpie robin (doyel).','Bangladesh er jatiyo pakhi doyel.']],
+    [['জাতীয় পশু','national animal'],['বাংলাদেশের জাতীয় পশু রয়েল বেঙ্গল টাইগার।','The national animal of Bangladesh is the Royal Bengal tiger.','Bangladesh er jatiyo poshu Royal Bengal tiger.']],
+    [['স্বাধীনতা দিবস','independence day'],['বাংলাদেশের স্বাধীনতা দিবস ২৬ মার্চ।','Bangladesh Independence Day is 26 March.','Bangladesh er shadhinota dibos 26 March.']],
+    [['বিজয় দিবস','victory day'],['বাংলাদেশের বিজয় দিবস ১৬ ডিসেম্বর।','Bangladesh Victory Day is 16 December.','Bangladesh er bijoy dibos 16 December.']],
+    [['ভাষা দিবস','language day'],['ভাষা দিবস ২১ ফেব্রুয়ারি।','Language Day is 21 February.','Bhasha dibos 21 February.']]
+  ];
+  for(var gi=0;gi<gk.length;gi++){
+    var gHit=false;for(var gk2=0;gk2<gk[gi][0].length;gk2++)if(text.indexOf(gk[gi][0][gk2])>-1)gHit=true;
+    if(gHit){bump('gk');addMsg(L(cl,gk[gi][1][0],gk[gi][1][1],gk[gi][1][2]),'bot');return}
+  }
+  if(has('ভালোবাসি','বিয়ে করবে','love you','প্রেম করবে','bhalobashi')){
+    bump('love');
+    addMsg(L(cl,'হা হা, আমি তো দোকানের সেলসম্যান — আমার ভালোবাসা সুন্দর পোশাক খুঁজে দেওয়ায়। বলুন তো, আজ কী দেখাবো?',
+      'Ha ha, I am the shop salesman — my love is finding you a beautiful outfit. What shall I show you today?',
+      'Ha ha, ami to dokaner salesman — amar bhalobasha sundor poshak khuje dewai.'),'bot');
+    return;
+  }
+  if(has('গান গাও','কবিতা শোনাও','gan gao')){
+    bump('song');
+    addMsg(L(cl,'গান গাইতে পারি না, তবে সুন্দর পোশাক দেখাতে পারি। শাড়ি, থ্রি-পিস, নাকি কুর্তি — কোনটা দিয়ে শুরু করবো?',
+      'I cannot sing, but I can show you beautiful outfits. A saree, three-piece, or kurti — where shall we start?',
+      'Gan gaite pari na, tobe sundor poshak dekhate pari.'),'bot');
+    return;
+  }
+
+  /* why-questions get the reason, not a cheaper list */
+  if(has('দাম এত বেশি কেন','দাম বেশি কেন','এত দাম কেন','dam beshi keno','why so expensive')){
+    bump('why-price');var wpP=one||lastP;
+    addMsg(wpP
+      ?L(cl,pname(wpP,cl)+'-এর নিয়মিত দাম '+money(wpP.old)+', অফারে এখন '+money(wpP.price)+'। মানটা হাতে পেয়ে চেক করেই টাকা দেবেন, তাই ঠকার ভয় নেই।',
+        'The '+pname(wpP,cl)+' regularly costs '+money(wpP.old)+'; in the offer it is '+money(wpP.price)+'. You check the quality before paying, so there is no risk.',
+        pname(wpP,cl)+'-er niyomito dam '+money(wpP.old)+', offer e ekhon '+money(wpP.price)+'.')
+      :L(cl,'সব আইটেমেই এখন অফারে ছাড় চলছে, আর পার্সেল চেক করে তারপর টাকা দেবেন — তাই দাম অনুযায়ী মানটা নিজেই যাচাই করতে পারবেন। বাজেটটা বললে সেই অনুযায়ী দেখাচ্ছি।',
+        'Everything is discounted in the offer right now, and you check the parcel before paying — so you can judge the quality yourself. Tell me your budget and I will show accordingly.',
+        'Sob item ei ekhon offer e chhar cholche, ar parcel check kore tarpor taka deben.'),'bot');
+    if(wpP)addChatCard(wpP,cl);
+    return;
+  }
+  if(has('ডেলিভারি চার্জ কেন','চার্জ কেন','charge keno')){
+    bump('why-charge');
+    addMsg(L(cl,'ডেলিভারি চার্জটা কুরিয়ার/রাইডারের খরচ — ঢাকায় ৳70, বাইরে ৳130। তবে অর্ডার ৳3,000 বা বেশি হলে চার্জটা আমরাই দিয়ে দিই, আপনার ডেলিভারি সম্পূর্ণ ফ্রি।',
+      'The delivery charge is the courier/rider cost — ৳70 in Dhaka, ৳130 outside. But on orders of ৳3,000 or more we cover it, so your delivery is completely free.',
+      'Delivery charge ta courier/rider er khoroch — Dhaka te ৳70, baire ৳130. Order ৳3,000 ba beshi hole delivery sompurno free.'),'bot');
+    return;
+  }
+
+  /* a named item asked about directly: photo, details, discount,
+     colour, budget or occasion must not be answered with a generic
+     list that ignores the item named */
+  var explicitNoun=has('শাড়ি','কুর্তি','থ্রি-পিস','বোরকা','ব্যাগ','চুড়ি','ঝুমকা','লেহেঙ্গা','saree','kurti','borka','handbag','lehenga','three-piece');
+  if(one&&has('অফার','ছাড়','discount','offer')&&!has('ডেলিভারি','delivery','পেমেন্ট','payment')){
+    bump('offer-p');
+    addMsg(L(cl,pname(one,cl)+'-এ এখন '+one.badge.replace('-','')+' ছাড় চলছে। নিয়মিত দাম '+money(one.old)+', অফারে মাত্র '+money(one.price)+' — '+money(one.old-one.price)+' কম পাচ্ছেন।',
+      'The '+pname(one,cl)+' is '+one.badge.replace('-','')+' off right now. Regular price '+money(one.old)+', offer price only '+money(one.price)+' — you save '+money(one.old-one.price)+'.',
+      pname(one,cl)+'-e ekhon '+one.badge.replace('-','')+' chhar cholche. Niyomito dam '+money(one.old)+', offer e matro '+money(one.price)+'.'),'bot');
+    noteShown(one);addChatCard(one,cl);showProductOnPage(one.id);return;
+  }
+  var colorMap=[
+    {keys:['লাল','red','lal'],ids:[],label:{bn:'লাল',en:'red',bl:'lal'}},
+    {keys:['গোলাপি','pink','golapi'],ids:[],label:{bn:'গোলাপি',en:'pink',bl:'golapi'}},
+    {keys:['সবুজ','green','sobuj'],ids:[],label:{bn:'সবুজ',en:'green',bl:'sobuj'}},
+    {keys:['হলুদ','yellow','holud'],ids:[],label:{bn:'হলুদ',en:'yellow',bl:'holud'}},
+    {keys:['কালো','black','kalo'],ids:[6],label:{bn:'কালো',en:'black',bl:'kalo'}},
+    {keys:['বেগুনি','purple','beguni'],ids:[1,2,7],label:{bn:'বেগুনি',en:'purple',bl:'beguni'}},
+    {keys:['নীল','blue','nil'],ids:[3],label:{bn:'নীল',en:'blue',bl:'nil'}},
+    {keys:['মেরুন','maroon'],ids:[4],label:{bn:'মেরুন',en:'maroon',bl:'maroon'}},
+    {keys:['ল্যাভেন্ডার','lavender'],ids:[5],label:{bn:'ল্যাভেন্ডার',en:'lavender',bl:'lavender'}},
+    {keys:['সোনালি','golden','sonali'],ids:[8,2],label:{bn:'সোনালি',en:'golden',bl:'sonali'}},
+    {keys:['সাদা','white','sada'],ids:[5,3],label:{bn:'সাদা',en:'white',bl:'sada'}}
+  ];
+  var colorAsked=null;
+  for(var cm=0;cm<colorMap.length;cm++){for(var ck3=0;ck3<colorMap[cm].keys.length;ck3++)if(text.indexOf(colorMap[cm].keys[ck3])>-1){colorAsked=colorMap[cm];break}if(colorAsked)break}
+  if(one&&colorAsked&&explicitNoun){
+    bump('color-p');var cLab=colorAsked.label[cl]||colorAsked.label.en;
+    if(colorAsked.ids.indexOf(one.id)>-1){
+      addMsg(L(cl,'হ্যাঁ, '+pname(one,cl)+' '+cLab+' রঙেরই। দাম '+money(one.price)+', আগে ছিল '+money(one.old)+'।',
+        'Yes, the '+pname(one,cl)+' is '+cLab+'. It is '+money(one.price)+', down from '+money(one.old)+'.',
+        'Ha, '+pname(one,cl)+' '+cLab+' ronger-i. Dam '+money(one.price)+'.'),'bot');
+      noteShown(one);addChatCard(one,cl);showProductOnPage(one.id);
+    }else{
+      addMsg(L(cl,'সত্যি বলতে '+pname(one,cl)+' '+cLab+' রঙের নেই — এটা '+pdesc(one,cl)+' '+cLab+' রঙের কিছু চাইলে '+(colorAsked.ids.length?'এগুলো দেখুন:':'এই মুহূর্তে '+cLab+' রঙের আইটেম নেই, তবে কাছাকাছি সুন্দর কয়েকটা দেখাচ্ছি:'),
+        'Honestly, the '+pname(one,cl)+' does not come in '+cLab+' — '+pdesc(one,cl)+' '+(colorAsked.ids.length?'If you want '+cLab+', look at these:':'We have nothing in '+cLab+' right now, but here are a few lovely alternatives:'),
+        'Sotti bolte '+pname(one,cl)+' '+cLab+' ronger nei.'),'bot');
+      var altIds=colorAsked.ids.length?colorAsked.ids:[one.id,PRODUCTS[0].id];
+      altIds.slice(0,3).forEach(function(id){var p=byId(id);noteShown(p);addChatCard(p,cl)});
+      showProductOnPage(altIds[0]);
+    }
+    return;
+  }
+  if(has('অন্য রঙ','অন্য কালার','আর কোন রঙ','other color','onno rong','রঙ কি কি','কি কি রঙ')){
+    bump('colors');
+    addMsg(L(cl,'আমাদের কালেকশনে বেগুনি, নীল, ল্যাভেন্ডার, মেরুন, কালো আর সোনালি রঙের আইটেম আছে। কোন রঙটা পছন্দ বলুন, সেই রঙেরগুলো দেখাচ্ছি।',
+      'Our collection has purple, blue, lavender, maroon, black and golden items. Tell me your favourite colour and I will show those.',
+      'Amader collection e beguni, nil, lavender, maroon, kalo ar sonali ronger item ache.'),'bot');
+    return;
+  }
+  var budgetCapM=digits.match(/(\d{3,6})/);
+  if(one&&budgetCapM&&has('মধ্যে','under','below','বাজেট','budget','moddhe')){
+    bump('budget-p');var capP=+budgetCapM[1];
+    if(one.price<=capP){
+      addMsg(L(cl,'হ্যাঁ, '+pname(one,cl)+' আপনার বাজেটের মধ্যেই — দাম '+money(one.price)+', বাজেট '+money(capP)+'। নিশ্চিন্তে নিতে পারেন।',
+        'Yes, the '+pname(one,cl)+' is within your budget — it is '+money(one.price)+', your budget is '+money(capP)+'.',
+        'Ha, '+pname(one,cl)+' apnar budget er moddhei — dam '+money(one.price)+'.'),'bot');
+      noteShown(one);addChatCard(one,cl);showProductOnPage(one.id);
+    }else{
+      var cheaperAlt=PRODUCTS.filter(function(p){return p.price<=capP}).sort(function(a,b){return b.price-a.price})[0];
+      addMsg(L(cl,pname(one,cl)+'-এর দাম '+money(one.price)+', আপনার বাজেট '+money(capP)+' থেকে '+money(one.price-capP)+' বেশি।'+(cheaperAlt?' বাজেটের মধ্যে '+pname(cheaperAlt,cl)+' আছে '+money(cheaperAlt.price)+'-এ, দেখুন তো।':''),
+        'The '+pname(one,cl)+' is '+money(one.price)+', which is '+money(one.price-capP)+' over your '+money(capP)+' budget.'+(cheaperAlt?' Within budget we have the '+pname(cheaperAlt,cl)+' at '+money(cheaperAlt.price)+'.':''),
+        pname(one,cl)+'-er dam '+money(one.price)+', apnar budget theke beshi.'),'bot');
+      noteShown(one);addChatCard(one,cl);
+      if(cheaperAlt){noteShown(cheaperAlt);addChatCard(cheaperAlt,cl)}
+    }
+    return;
+  }
+  if(allMatched.length>=2&&has('সস্তা','কম দাম কোনটা','cheaper','পার্থক্য','difference','konta sosta')){
+    bump('compare-price');var ca=allMatched[0],cb=allMatched[1],cheapOne=ca.price<=cb.price?ca:cb;
+    addMsg(L(cl,pname(ca,cl)+' '+money(ca.price)+' আর '+pname(cb,cl)+' '+money(cb.price)+' — সস্তা হলো '+pname(cheapOne,cl)+'। দুটোই দেখাচ্ছি, পছন্দমতো বেছে নিন।',
+      'The '+pname(ca,cl)+' is '+money(ca.price)+' and the '+pname(cb,cl)+' is '+money(cb.price)+' — the cheaper one is the '+pname(cheapOne,cl)+'. Showing both so you can choose.',
+      pname(ca,cl)+' '+money(ca.price)+' ar '+pname(cb,cl)+' '+money(cb.price)+' — sosta holo '+pname(cheapOne,cl)+'.'),'bot');
+    [ca,cb].forEach(function(p){noteShown(p);addChatCard(p,cl)});convo.last=cheapOne.id;showProductOnPage(cheapOne.id);return;
+  }
+  if(has('মোট','total','সব মিলিয়ে','সবমিলিয়ে')&&(one||lastP)&&!has('কার্ট','cart')){
+    bump('total');var totP=one||lastP;
+    addMsg(totP.price>=FREE_ABOVE
+      ?L(cl,pname(totP,cl)+' নিলে মোট '+money(totP.price)+' — ডেলিভারি সম্পূর্ণ ফ্রি, আর কিছু যোগ হবে না।',
+        'The '+pname(totP,cl)+' totals '+money(totP.price)+' — delivery is completely free, nothing more to add.',
+        pname(totP,cl)+' nile mot '+money(totP.price)+' — delivery sompurno free.')
+      :L(cl,pname(totP,cl)+' '+money(totP.price)+'। ডেলিভারিসহ মোট ঢাকার ভিতরে '+money(totP.price+CHARGE.inside)+', ঢাকার বাইরে '+money(totP.price+CHARGE.outside)+'। টাকা দেবেন পণ্য হাতে পেয়ে।',
+        'The '+pname(totP,cl)+' is '+money(totP.price)+'. With delivery the total is '+money(totP.price+CHARGE.inside)+' inside Dhaka and '+money(totP.price+CHARGE.outside)+' outside Dhaka. Pay when it arrives.',
+        pname(totP,cl)+' '+money(totP.price)+'. Delivery soho mot Dhaka-r bhitore '+money(totP.price+CHARGE.inside)+', baire '+money(totP.price+CHARGE.outside)+'.'),'bot');
+    noteShown(totP);addChatCard(totP,cl);return;
+  }
+
+  /* compound question: answer every part in one reply */
+  var topicPrice=asksPrice,topicDelivery=has('ডেলিভারি','delivery','কবে পাবো','কখন পাবো','কত দিনে','কয়দিন'),
+      topicPay=has('পেমেন্ট','payment','ক্যাশ অন','বিকাশ','bkash','নগদ','টাকা দেবো','টাকা কিভাবে','cash on'),
+      topicSize=has('সাইজ','size'),topicStock=has('স্টক','আছে কিনা','available'),
+      topicExchange=has('এক্সচেঞ্জ','রিটার্ন','বদলি','exchange','return');
+  var topicCount=(topicPrice?1:0)+(topicDelivery?1:0)+(topicPay?1:0)+(topicSize?1:0)+(topicStock?1:0)+(topicExchange?1:0);
+  if(topicCount>=2&&!has('ফ্রি ডেলিভারি','ডেলিভারি ফ্রি','free delivery','কিভাবে অর্ডার','how to order')){
+    bump('compound');var compP=one||lastP,parts=[];
+    if(topicPrice)parts.push(compP
+      ?L(cl,pname(compP,cl)+'-এর দাম '+money(compP.price)+' (আগে '+money(compP.old)+')।',
+        'The '+pname(compP,cl)+' is '+money(compP.price)+' (was '+money(compP.old)+').',
+        pname(compP,cl)+'-er dam '+money(compP.price)+' (age '+money(compP.old)+').')
+      :L(cl,'আমাদের আইটেমের দাম '+money(650)+' থেকে '+money(3850)+' পর্যন্ত। কোনটার দাম জানতে চান বললে ছবিসহ দেখাচ্ছি।',
+        'Our items range from '+money(650)+' to '+money(3850)+'. Name one and I will show it with a photo.',
+        'Amader item er dam '+money(650)+' theke '+money(3850)+' porjonto.'));
+    if(topicSize)parts.push(compP&&compP.id<=6
+      ?L(cl,'সাইজ পাবেন S, M, L, XL।','Sizes are S, M, L and XL.','Size paben S, M, L, XL.')
+      :L(cl,'পোশাকে সাইজ S, M, L, XL আছে।','Clothing sizes are S, M, L and XL.','Poshake size S, M, L, XL ache.'));
+    if(topicStock&&compP)parts.push(L(cl,'এটা এখন আছে, অর্ডার করলেই পাঠিয়ে দেবো।','It is available now; order and we will dispatch it.','Eta ekhon ache, order korlei pathiye debo.'));
+    if(topicDelivery)parts.push(L(cl,'ডেলিভারি ঢাকার ভিতরে ৳70 (২৪–৪৮ ঘণ্টা), বাইরে ৳130 (২–৪ দিন), ৳3,000+ অর্ডারে ফ্রি।',
+      'Delivery is ৳70 inside Dhaka (24–48 hours), ৳130 outside (2–4 days), free on orders of ৳3,000+.',
+      'Delivery Dhaka-r bhitore ৳70 (24–48 ghonta), baire ৳130 (2–4 din), ৳3,000+ order e free.'));
+    if(topicPay)parts.push(L(cl,'পেমেন্ট ক্যাশ অন ডেলিভারি — আগে টাকা পাঠাতে হবে না, পার্সেল চেক করে তারপর দেবেন।',
+      'Payment is Cash on Delivery — no advance; check the parcel, then pay.',
+      'Payment cash on delivery — age taka pathate hobe na, parcel check kore tarpor deben.'));
+    if(topicExchange)parts.push(L(cl,'ত্রুটি বা ভুল সাইজ হলে বদলি পাঠিয়ে দেওয়া হবে, পার্সেল পাওয়ার সময় চেক করে জানাবেন।',
+      'If an item is faulty or the wrong size, a replacement will be sent; check the parcel on arrival and let us know.',
+      'Truti ba bhul size hole bodli pathiye dewa hobe.'));
+    addMsg(parts.join('\n'),'bot');
+    if(one){noteShown(one);addChatCard(one,cl);showProductOnPage(one.id)}
+    return;
+  }
+
+  /* named item with photo/details/occasion words: show that item */
+  if(one&&explicitNoun&&has('ছবি','photo','picture','দেখাও','দেখান','দেখি','show','বিস্তারিত','details','সম্পর্কে','বিয়ে','পার্টি','ঈদ','উৎসব','উপহার','gift','eid','wedding','party')){
+    bump('product');productReply(one,cl,asksPrice?'price':'');return;
+  }
+  if(lastP&&has('বিস্তারিত','details','এটা সম্পর্কে','এটার ব্যাপারে')&&!topicDelivery&&!topicPay){
+    bump('product');productReply(lastP,cl,asksPrice?'price':'');return;
+  }
+  /* a city or village named without the word delivery */
+  var cityNames=['চট্টগ্রাম','খুলনা','রাজশাহী','সিলেট','বরিশাল','রংপুর','কুমিল্লা','নারায়ণগঞ্জ','গাজীপুর','ময়মনসিংহ','chattogram','chittagong','khulna','rajshahi','sylhet','barishal','rangpur','cumilla','narayanganj','gazipur','mymensingh'];
+  var cityHit=false;for(var cn=0;cn<cityNames.length;cn++)if(text.indexOf(cityNames[cn])>-1)cityHit=true;
+  if((cityHit||has('গ্রামে','সারা দেশে','সারাদেশে','আমার এলাকায়'))&&has('পাঠানো','যাবে','পাবো','হয়','আছে','ডেলিভারি','delivery','pathano','jabe','pabo')&&!one){
+    bump('delivery-city');
+    addMsg(L(cl,'হ্যাঁ, সেখানে হোম ডেলিভারি হবে। ঢাকার বাইরে চার্জ ৳130, সময় ২–৪ দিন। অর্ডার ৳3,000 বা বেশি হলে ডেলিভারি সম্পূর্ণ ফ্রি। পেমেন্ট ক্যাশ অন ডেলিভারি।',
+      'Yes, home delivery is available there. Outside Dhaka the charge is ৳130 and it takes 2–4 days. Orders of ৳3,000 or more get free delivery. Payment is Cash on Delivery.',
+      'Ha, sekhane home delivery hobe. Dhaka-r baire charge ৳130, somoy 2–4 din.'),'bot');
+    flashSection('#delivery .info-card');return;
+  }
+  /* recommendation asked for directly */
+  if(has('সাজেস্ট','সুপারিশ','recommend','suggest','কি কিনবো','কী কিনবো','কোনটা নেবো','konta nebo','ki kinbo')){
+    bump('recommend');
+    showList([PRODUCTS[0],PRODUCTS[1],PRODUCTS[4]],cl,L(cl,'আমার সাজেশন এই কয়টা — এখন সবচেয়ে বেশি চলছে। কোন উপলক্ষের জন্য আর বাজেট কত বললে, একটা বেছে দিচ্ছি।',
+      'My suggestion is these few — they are selling the most right now. Tell me the occasion and your budget, and I will pick one for you.',
+      'Amar suggestion ei koyta — ekhon sobcheye beshi cholche. Kon upolokkher jonno ar budget koto bolle, ekta beche dicchi.'));
+    return;
+  }
+  /* generic clothing words */
+  if(has('পোশাক','জামা','ড্রেস','dress','poshak')&&!one&&!has('কেমন','quality','ফেব্রিক','fabric')){
+    bump('clothing');
+    showList([PRODUCTS[0],PRODUCTS[1],PRODUCTS[2]],cl,L(cl,'আমাদের কাছে থ্রি-পিস, শাড়ি, কুর্তি, পার্টি ড্রেস আর বোরকা আছে। জনপ্রিয় কয়েকটা দেখাচ্ছি — কোন ধরনেরটা খুঁজছেন বলুন তো?',
+      'We have three-piece sets, sarees, kurtis, party dresses and abayas. Showing a few popular ones — which kind are you looking for?',
+      'Amader kache three-piece, saree, kurti, party dress ar borka ache.'));
     return;
   }
 
@@ -1807,7 +2383,7 @@ function salesmanReply(raw){
   ];
   var occHit=null;
   for(var oi=0;oi<OCC.length;oi++){for(var ok=0;ok<OCC[oi].keys.length;ok++)if(text.indexOf(OCC[oi].keys[ok])>-1){occHit=OCC[oi];break}if(occHit)break}
-  if(occHit&&!has('ডেলিভারি','delivery')){
+  if(occHit&&!has('ডেলিভারি','delivery')&&!(explicitNoun&&matched.length)){
     bump('occasion');convo.occasion=occHit.bn;
     var olist=occHit.ids.map(byId);
     if(convo.budget)olist=olist.filter(function(p){return p.price<=convo.budget}).concat(olist.filter(function(p){return p.price>convo.budget}));
@@ -1869,7 +2445,7 @@ function salesmanReply(raw){
   var outsideCities=['চট্টগ্রাম','খুলনা','রাজশাহী','সিলেট','বরিশাল','রংপুর','কুমিল্লা','নারায়ণগঞ্জ','গাজীপুর','ময়মনসিংহ','chattogram','chittagong','khulna','rajshahi','sylhet','barishal','rangpur','cumilla','comilla','narayanganj','gazipur','mymensingh','ঢাকার বাইরে','dhaka-r baire','outside dhaka'];
   var insideDhaka=has('ঢাকার ভিতরে','ঢাকায়','ঢাকা','inside dhaka','dhaka te','dhakay')&&!has('ঢাকার বাইরে','outside dhaka','dhaka-r baire');
   var isOutside=false;for(var di=0;di<outsideCities.length;di++)if(text.indexOf(outsideCities[di])>-1){isOutside=true;break}
-  if(has('ডেলিভারি চার্জ','delivery charge','ডেলিভারি','delivery','কত দিন','how long','কবে পাবো','when will','kobe pabo','koydin','কয়দিন')){
+  if(has('ডেলিভারি চার্জ','delivery charge','ডেলিভারি','delivery','কত দিন','কতদিন','how long','কবে পাবো','কখন পাবো','কখন আসবে','পার্সেল আসবে','পৌঁছাবে','when will','kobe pabo','koydin','কয়দিন')){
     var dp=again('delivery');
     if(isOutside){
       addMsg(dp+L(cl,'সেখানে হোম ডেলিভারি হবে। ঢাকার বাইরে চার্জ ৳130, সময় লাগবে ২–৪ দিন। আর অর্ডার ৳3,000 বা বেশি হলে ডেলিভারি সম্পূর্ণ ফ্রি। পেমেন্ট ক্যাশ অন ডেলিভারি।',
@@ -1966,7 +2542,7 @@ function salesmanReply(raw){
   }
 
   /* whole collection */
-  if(has('সব প্রোডাক্ট','সব আইটেম','সব দেখাও','all product','all item','কি কি আছে','কী কী আছে','ki ki ache','what do you have','কালেকশন','collection','দেখাও','dekhao','show me','কি আছে','ki ache')){
+  if(has('সব প্রোডাক্ট','সব আইটেম','সব দেখাও','all product','all item','কি কি আছে','কী কী আছে','ki ki ache','what do you have','কালেকশন','collection','দেখাও','dekhao','show me','কি আছে','ki ache')&&!(explicitNoun&&matched.length)){
     bump('all');
     showList([PRODUCTS[0],PRODUCTS[1],PRODUCTS[3]],cl,pick('all'+cl,L(cl,
       ['আমাদের কালেকশনে থ্রি-পিস, শাড়ি, কুর্তি, পার্টি ড্রেস, বোরকা, হ্যান্ডব্যাগ আর গয়না — সবই আছে। সবার পছন্দের কয়েকটা আগে দেখাচ্ছি। কোন উপলক্ষের জন্য খুঁজছেন বললে, ঠিকমতো সাজেস্ট করতে পারবো।',
@@ -1981,7 +2557,11 @@ function salesmanReply(raw){
   if(one){bump('product');productReply(one,cl,asksPrice?'price':'');return}
   if(best>0&&matched.length>1){
     bump('product-multi');
-    showList(matched,cl,pick('multi'+cl,L(cl,
+    showList(matched,cl,asksPrice
+      ?L(cl,'এই ধরনের '+matched.length+'টি আইটেম আছে, দামগুলো হলো:\n'+matched.map(function(p){return '• '+pname(p,cl)+' — '+money(p.price)+' (আগে '+money(p.old)+')'}).join('\n'),
+        'We have '+matched.length+' items like that; their prices are:\n'+matched.map(function(p){return '• '+pname(p,cl)+' — '+money(p.price)+' (was '+money(p.old)+')'}).join('\n'),
+        'Ei dhoroner '+matched.length+'ti item ache, dam gulo holo:\n'+matched.map(function(p){return '• '+pname(p,cl)+' — '+money(p.price)}).join('\n'))
+      :pick('multi'+cl,L(cl,
       ['এই ধরনের '+matched.length+'টি সুন্দর আইটেম আছে। দেখুন তো, কোনটা আপনার বেশি পছন্দ হয়:','হ্যাঁ, এই ধরনের কয়েকটা আছে। একটা একটা করে দেখুন, পছন্দেরটা বলুন।'],
       ['We have '+matched.length+' lovely items like that. Have a look and see which one you like most:','Yes, we have a few like that. Look through them and tell me your favourite.'],
       ['Ei dhoroner '+matched.length+'ti sundor item ache. Dekhun to, konta apnar beshi pochondo hoy:'])));
@@ -1989,7 +2569,7 @@ function salesmanReply(raw){
   }
 
   /* price without naming a product — use context */
-  if(asksPrice||has('কত','koto')){
+  if(asksPrice||(has('কত','koto')&&words.length<=6)){
     bump('price');
     if(lastP){
       addMsg(pick('price-last'+cl,L(cl,
@@ -2142,27 +2722,28 @@ function salesmanReply(raw){
     return;
   }
 
-  /* fallback: stay helpful, never the same line twice */
+  /* fallback: never pretend to understand and never answer a
+     different question. Say plainly that it was not understood and
+     offer the things that can be answered, so the customer can ask
+     again in a way that gets the right reply. */
   convo.misses++;
   var missSets=L(cl,
-    ['বুঝতে পেরেছি। আচ্ছা বলুন তো, কোন উপলক্ষের জন্য খুঁজছেন — প্রতিদিনের সাজ, নাকি উৎসবের? বাজেটটা বললেও আমি ঠিকমতো সাজেস্ট করতে পারবো।',
-     'হুম, একটু বুঝিয়ে বলবেন? শাড়ি, থ্রি-পিস, কুর্তি, বোরকা, ব্যাগ, গয়না — কোনটা নিয়ে জানতে চান? দাম, ডেলিভারি বা অর্ডার নিয়েও জিজ্ঞাসা করতে পারেন।',
-     'আচ্ছা, তাহলে জনপ্রিয় কয়েকটা আইটেম দেখাই, পছন্দ হলে বলবেন। নাহলে বাজেটটা বলুন, সেই অনুযায়ী বেছে দিচ্ছি।',
-     'মনে হচ্ছে ঠিক বুঝতে পারিনি, দুঃখিত। ফেসবুক পেজে মেসেজ করলেও সরাসরি উত্তর পাবেন। আর এখানে প্রোডাক্টের নাম বা বাজেট বললেই আমি দেখিয়ে দিচ্ছি।'],
-    ['I see. Tell me, what is the occasion — everyday wear, or something festive? If you share your budget, I can suggest just the right piece.',
-     'Hmm, could you tell me a little more? A saree, three-piece, kurti, abaya, bag or jewellery — which one? You can also ask about prices, delivery or ordering.',
-     'Alright, let me show you a few popular items; tell me if you like one. Or share your budget and I will choose accordingly.',
-     'Sorry, I may not have understood that. You can also message our Facebook page for a direct reply. Here, just name a product or a budget and I will show you.'],
-    ['Bujhte perechi. Accha bolun to, kon upolokkher jonno khujchen — protidiner saj, naki utsober? Budget ta bolleo ami thikmoto suggest korte parbo.',
-     'Hmm, ektu bujhiye bolben? Saree, three-piece, kurti, borka, bag, goyona — konta niye jante chan?',
-     'Accha, tahole jonopriyo koyekta item dekhai, pochondo hole bolben.']);
+    ['দুঃখিত, এই প্রশ্নটা ঠিক বুঝতে পারিনি। আপনি কি কোনো প্রোডাক্টের দাম, ডেলিভারি, অর্ডার চেক, নাকি অর্ডার করা নিয়ে জানতে চান? একটু অন্যভাবে বলুন, আমি ঠিক উত্তর দিচ্ছি।',
+     'আবারও ঠিক বুঝতে পারলাম না, দুঃখিত। প্রোডাক্টের নামটা বলুন (যেমন শাড়ি, বোরকা, কুর্তি), অথবা নিচের অপশন থেকে বেছে নিন — তাহলেই সঠিক উত্তর দিতে পারবো।',
+     'দুঃখিত, বুঝতে পারছি না। নিচে জনপ্রিয় কয়েকটা আইটেম দেখাচ্ছি, আর ফেসবুক পেজে মেসেজ করলে দোকান থেকে সরাসরি উত্তর পাবেন।'],
+    ['Sorry, I did not quite understand that question. Are you asking about a product price, delivery, checking an order, or how to order? Please say it another way and I will answer properly.',
+     'Sorry, I still could not understand. Name the product (like saree, abaya, kurti), or choose an option below — then I can give you the right answer.',
+     'Sorry, I am not understanding. Here are a few popular items, and messaging our Facebook page will get a direct reply from the shop.'],
+    ['Dukkhito, ei proshno ta thik bujhte parini. Apni ki product er dam, delivery, order check, naki order kora niye jante chan? Ektu onnobhabe bolun, ami thik uttor dicchi.',
+     'Abaro thik bujhte parlam na, dukkhito. Product er nam ta bolun (jemon saree, borka, kurti), othoba nicher option theke beche nin.']);
   addMsg(missSets[Math.min(convo.misses-1,missSets.length-1)],'bot');
-  if(convo.misses===3||(lastInputWasVoice&&convo.misses===2))showList([PRODUCTS[0],PRODUCTS[1],PRODUCTS[4]],cl,L(cl,'এগুলো এখন সবচেয়ে বেশি চলছে:','These are selling the most right now:','Egulo ekhon sobcheye beshi cholche:'));
-  if(convo.misses>=4)fbAction();
+  if(convo.misses>=3)showList([PRODUCTS[0],PRODUCTS[1],PRODUCTS[4]],cl,L(cl,'এগুলো এখন সবচেয়ে বেশি চলছে:','These are selling the most right now:','Egulo ekhon sobcheye beshi cholche:'));
+  if(convo.misses>=3)fbAction();
   else addChatActions([
-    {label:L(cl,'শাড়ি দেখুন','Show saree','Saree dekhun'),fn:function(){salesmanReply(L(cl,'শাড়ি','saree','saree'))}},
-    {label:L(cl,'অফার কী আছে?','What offers?','Offer ki ache?'),fn:function(){salesmanReply(L(cl,'অফার','offer','offer'))}},
-    {label:L(cl,'ডেলিভারি চার্জ','Delivery charge','Delivery charge'),fn:function(){salesmanReply(L(cl,'ডেলিভারি চার্জ','delivery charge','delivery charge'))}}
+    {label:L(cl,'আমার অর্ডার চেক করুন','Check my order','Amar order check korun'),fn:function(){salesmanReply(L(cl,'আমার অর্ডার চেক করতে পারবে','can you check my order','amar order check korte parbe'))}},
+    {label:L(cl,'শাড়ির দাম কত?','Saree price?','Saree dam koto?'),fn:function(){salesmanReply(L(cl,'শাড়ির দাম কত','how much is the saree','saree dam koto'))}},
+    {label:L(cl,'ডেলিভারি চার্জ','Delivery charge','Delivery charge'),fn:function(){salesmanReply(L(cl,'ডেলিভারি চার্জ','delivery charge','delivery charge'))}},
+    {label:L(cl,'অফার কী আছে?','What offers?','Offer ki ache?'),fn:function(){salesmanReply(L(cl,'অফার','offer','offer'))}}
   ]);
 }
 /* ---- voice call: customer speaks, salesman speaks back (Web Speech API) ---- */
@@ -2189,9 +2770,16 @@ var pendingInterim='',interimTimer=null,recogLangIdx=0,recogErrors=0,micErrorSho
 var recogStarting=false,recogSession=0,recogStartTimer=null,hardErrors=0,hearFailShown=false,recogRestartDelay=350;
 var recogSpeechAt=0,recogResultSeen=false,recogWatchTimer=null,recogSpeechTimer=null,micReleaseWait=false;
 var voiceNoTextCount=0,voiceNoTextShownAt=0;
-/* Facebook / Messenger / Instagram in-app browsers and Android WebViews:
-   speech recognition there is fragile, so failures get a clear fallback */
-var inAppBrowser=/FBAN|FBAV|FB_IAB|Instagram|Messenger|; wv\)/i.test(navigator.userAgent||'');
+var silentSessions=0,lastSilentPromptAt=0,recogAudioAt=0;
+/* In-app browsers and embedded frames — Facebook/Messenger/Instagram,
+   Android WebViews, and an app popup card showing this page inside
+   another app (the customer opened it from the Muse AI chat popup):
+   speech recognition there does not work, so the site must say so
+   and point to Chrome on the secure https address instead of
+   leaving the customer talking to silence. */
+var embeddedFrame=false;
+try{embeddedFrame=window.top!==window.self}catch(e){embeddedFrame=true}
+var inAppBrowser=embeddedFrame||/FBAN|FBAV|FB_IAB|Instagram|Messenger|; wv\)/i.test(navigator.userAgent||'');
 var SpeechRecog=window.SpeechRecognition||window.webkitSpeechRecognition||null;
 /* the browser only ever shows its microphone Allow prompt on a secure
    page; on http it silently refuses, which looked like "blocked" */
@@ -2762,7 +3350,7 @@ function stopSpeaking(){
   speaking=false;
 }
 
-function recogLangs(){return lang==='bn'?['bn-BD','bn-IN','en-US']:['en-US','en-GB']}
+function recogLangs(){return lang==='bn'?['bn-BD','bn-IN','en-US']:['en-US','bn-IN','en-GB']}
 /* If one recognition language silently never hears anything on this
    device (missing language pack), cycle to the next instead of leaving
    the customer talking to silence: bn-BD -> bn-IN -> en-US -> bn-BD.
@@ -2807,22 +3395,51 @@ function flushInterim(){
    no result at all, is killed and restarted fresh (next language), and
    the model answers asking the customer to say it again instead of
    staying silent. */
+function chromeCallAction(){
+  addChatActions([{label:lang==='bn'?'Chrome-এ খুলে কল করুন':'Open in Chrome and call',fn:function(){window.open('https://mdreanislam01-ai.github.io/rivafashion/?mic=1','_blank')}}]);
+}
+/* Recognition sessions that end with no words at all used to loop
+   silently forever: the customer kept talking, nothing was written,
+   and the model never replied. Count them, cycle the language each
+   time, and after two silent sessions the model speaks up — inside
+   an app's built-in browser, where recognition often cannot work,
+   it says so and offers the Chrome route instead of staying mute. */
+function noteSilentSession(){
+  silentSessions++;
+  advanceRecogLang();
+  if(silentSessions<2||Date.now()-lastSilentPromptAt<30000)return;
+  lastSilentPromptAt=Date.now();silentSessions=0;
+  if(inAppBrowser){
+    addMsg(lang==='bn'
+      ?'আপনার কথা লেখা হয়ে আসছে না — এই অ্যাপের ভিতরের ব্রাউজারে মাইকের কথা শোনা নাও যেতে পারে। নিচের বাটনে চাপ দিয়ে Chrome ব্রাউজারে খুলে কল করুন, তাহলেই আপনার কথা লেখা হয়ে আসবে আর আমি উত্তর দেবো। এখানে লিখে জিজ্ঞাসা করলেও উত্তর দিচ্ছি।'
+      :'Your words are not coming through as text — inside this app\u2019s built-in browser, voice listening may not work. Tap the button below to open in Chrome and call; then your words will appear as text and I will reply. You can also type here.','bot');
+    chromeCallAction();
+  }else{
+    addMsg(lang==='bn'
+      ?'আমি শুনছি, কিন্তু আপনার কথা পরিষ্কার আসছে না। ফোনটা একটু কাছে নিয়ে আরেকবার বলুন তো।'
+      :'I am listening, but your voice is not coming through clearly. Please bring the phone a little closer and say it once more.','bot');
+  }
+}
 function voiceNoTranscript(session){
   if(session!==recogSession||recogResultSeen||!callActive||!recogWanted)return;
   /* a voice was heard but no words came back: restart recognition in
      the next language and let the model reply, never silence */
   voiceNoTextCount++;
   stopListening();advanceRecogLang();
-  if(Date.now()-voiceNoTextShownAt>20000){
+  if(Date.now()-voiceNoTextShownAt>12000){
     voiceNoTextShownAt=Date.now();
     addMsg(inAppBrowser&&voiceNoTextCount>=2
       ?(lang==='bn'
-        ?'আপনার কথা শুনেছি, কিন্তু এই অ্যাপের ভিতরের ব্রাউজারে কথাটা লেখা হয়ে আসছে না। সাইটটা Chrome ব্রাউজারে খুলে কল করুন, তাহলেই আমি শুনে উত্তর দেবো। এখানে লিখে জিজ্ঞাসা করলেও উত্তর দিচ্ছি।'
-        :'I heard your voice, but this in-app browser is not turning it into words. Please open the site in Chrome and call — then I can hear and reply. You can also type here and I will answer.')
+        ?'আপনার কথা শুনেছি, কিন্তু এই অ্যাপের ভিতরের ব্রাউজারে কথাটা লেখা হয়ে আসছে না। নিচের বাটনে চাপ দিয়ে Chrome ব্রাউজারে খুলে কল করুন, তাহলেই আমি শুনে উত্তর দেবো। এখানে লিখে জিজ্ঞাসা করলেও উত্তর দিচ্ছি।'
+        :'I heard your voice, but this in-app browser is not turning it into words. Tap the button below to open in Chrome and call — then I can hear and reply. You can also type here and I will answer.')
       :(lang==='bn'
         ?'আপনার কথা শুনেছি, কিন্তু পরিষ্কার বুঝতে পারিনি। আরেকবার একটু ধীরে বলুন তো — আমি শুনছি।'
         :'I heard you, but could not make out the words. Please say it once more, a little slowly — I am listening.'),'bot');
-  }else maybeListen(350);
+    if(inAppBrowser&&voiceNoTextCount>=2)chromeCallAction();
+  }else{
+    setCaption(lang==='bn'?'আরেকবার বলুন, শুনছি…':'Please say it again, listening…');
+    maybeListen(350);
+  }
 }
 function startListening(){
   if(!callActive||!recogWanted||listening||recogStarting||micReleaseWait||speaking||awaitingReply||!SpeechRecog)return;
@@ -2832,18 +3449,18 @@ function startListening(){
        the mic over before recognition starts */
     releaseMicStream();micHoldWanted=true;micReleaseWait=true;updateCallUI();
     clearTimeout(listenTimer);
-    listenTimer=setTimeout(function(){micReleaseWait=false;startListening()},350);
+    listenTimer=setTimeout(function(){micReleaseWait=false;startListening()},700);
     return;
   }
   var r;
   try{r=new SpeechRecog()}catch(e){hardErrors++;maybeListen(Math.min(600*hardErrors,3000));return}
   recog=r;
   var session=++recogSession;
-  r.continuous=false;r.interimResults=true;r.maxAlternatives=1;
+  r.continuous=false;r.interimResults=true;r.maxAlternatives=3;
   var langs=recogLangs();
   r.lang=langs[Math.min(recogLangIdx,langs.length-1)];
   recogLangUsed=r.lang;
-  recogSpeechAt=0;recogResultSeen=false;
+  recogSpeechAt=0;recogResultSeen=false;recogAudioAt=0;
   r.onstart=function(){
     if(session!==recogSession)return;
     clearTimeout(recogStartTimer);recogStarting=false;listening=true;
@@ -2856,9 +3473,13 @@ function startListening(){
       if(session!==recogSession||!listening||recogResultSeen||recogSpeechAt)return;
       recogSession++;listening=false;recogStarting=false;
       try{r.abort()}catch(e){}
-      noSpeechStreak++;if(noSpeechStreak>=2){noSpeechStreak=0;advanceRecogLang()}
+      noSpeechStreak=0;noteSilentSession(); /* cycle language, speak up if it keeps failing */
       maybeListen(350);
-    },8000);
+    },5500);
+  };
+  r.onaudiostart=function(){
+    if(session!==recogSession)return;
+    recogAudioAt=Date.now();
   };
   r.onspeechstart=function(){
     if(session!==recogSession)return;
@@ -2880,12 +3501,16 @@ function startListening(){
        a sentence heard in two segments used to lose its first half */
     var interimParts=[],finalParts=[];
     for(var i=0;i<e.results.length;i++){
-      var part=(e.results[i][0].transcript||'').trim();
+      var part='';
+      for(var ai=0;ai<e.results[i].length;ai++){
+        var alt=(e.results[i][ai].transcript||'').trim();
+        if(alt&&alt.length>part.length)part=alt;
+      }
       if(!part)continue;
       if(e.results[i].isFinal)finalParts.push(part);else interimParts.push(part);
     }
     var interim=interimParts.join(' '),finalText=finalParts.join(' ');
-    if(interim||finalText){recogResultSeen=true;voiceNoTextCount=0;clearTimeout(recogSpeechTimer);clearTimeout(recogWatchTimer)}
+    if(interim||finalText){recogResultSeen=true;voiceNoTextCount=0;silentSessions=0;clearTimeout(recogSpeechTimer);clearTimeout(recogWatchTimer)}
     lastHeardAt=Date.now();recogErrors=0;hardErrors=0;hearFailShown=false;recogRestartDelay=350;noSpeechStreak=0;micCaptureErrors=0;silentDespiteVoice=0;
     if(interim){
       /* the customer is still speaking: write their words into the
@@ -2919,8 +3544,9 @@ function startListening(){
       recogWanted=false;listening=false;recogStarting=false;clearTimeout(recogStartTimer);clearTimeout(recogWatchTimer);clearTimeout(recogSpeechTimer);pendingInterim='';clearLiveVoice();releaseMicStream();updateCallUI();
       if(!hearFailShown){hearFailShown=true;
         addMsg(lang==='bn'
-          ?'দুঃখিত, এই ব্রাউজারে মাইকের কথা লেখা হয়ে আসছে না, তাই শুনে উত্তর দিতে পারছি না। সাইটটা Chrome ব্রাউজারে খুলে কল করুন — অথবা এখানে লিখে জিজ্ঞাসা করুন, আমি মুখে উত্তর দেবো।'
-          :'Sorry, this browser cannot turn your voice into words, so I cannot hear and reply. Please open the site in Chrome and call — or type here and I will answer out loud.','bot');}
+          ?'দুঃখিত, এই অ্যাপের ভিতরের ব্রাউজারে মাইকের কথা লেখা হয়ে আসছে না, তাই শুনে উত্তর দিতে পারছি না। নিচের বাটনে চাপ দিয়ে Chrome ব্রাউজারে নিরাপদ https লিংকে খুলে কল করুন — অথবা এখানে লিখে জিজ্ঞাসা করুন, আমি মুখে উত্তর দেবো।'
+          :'Sorry, inside this app\u2019s built-in browser your voice cannot turn into words, so I cannot hear and reply. Tap the button below to open the secure https link in Chrome and call — or type here and I will answer out loud.','bot');
+        chromeCallAction();}
       return;
     }
     if(err==='not-allowed'){
@@ -2953,7 +3579,7 @@ function startListening(){
       /* normal silence — but repeated no-speech while the customer is
          talking means this language is not hearing them on this device */
       recogRestartDelay=350;
-      if(err==='no-speech'){noSpeechStreak++;if(noSpeechStreak>=2){noSpeechStreak=0;advanceRecogLang()}
+      if(err==='no-speech'){noSpeechStreak=0;noteSilentSession();
         if(micIsLive()&&Date.now()-micLoudAt<9000){silentDespiteVoice++;if(silentDespiteVoice>=2){micHoldBlocked=true;releaseMicStream()}}
         else silentDespiteVoice=0;}
       return;
@@ -2968,11 +3594,16 @@ function startListening(){
     if(hardErrors>=2)advanceRecogLang();
     recogRestartDelay=Math.min(500*hardErrors,4000);
     if(hardErrors>=2)setCaption(lang==='bn'?'শুনতে সমস্যা হচ্ছে, আবার চেষ্টা করছি…':'Having trouble hearing, trying again…');
-    if(hardErrors>=6&&!hearFailShown){
+    if(hardErrors>=3&&!hearFailShown){
       hearFailShown=true;
-      addMsg(lang==='bn'
-        ?'দুঃখিত, আপনার কথা শুনতে পাচ্ছি না। ইন্টারনেট ঠিক আছে কিনা দেখুন, মাইক বাটনে চাপ দিয়ে আবার বলুন — অথবা এখানে লিখে জিজ্ঞাসা করুন, আমি মুখে উত্তর দেবো।'
-        :'Sorry, I cannot hear you. Please check your internet, tap the mic button and speak again — or type here and I will answer out loud.','bot');
+      addMsg(inAppBrowser
+        ?(lang==='bn'
+          ?'দুঃখিত, এই অ্যাপের ভিতরের ব্রাউজারে আপনার কথা লেখা হয়ে আসছে না। নিচের বাটনে চাপ দিয়ে Chrome ব্রাউজারে নিরাপদ https লিংকে খুলে কল করুন — সেখানে মাইকের অনুমতি চাইবে, Allow করলেই আপনার কথা লেখা হয়ে আসবে আর আমি উত্তর দেবো। এখানে লিখে জিজ্ঞাসা করলেও উত্তর দিচ্ছি।'
+          :'Sorry, inside this app\u2019s built-in browser your voice is not turning into text. Tap the button below to open the secure https link in Chrome and call — it will ask for microphone permission; choose Allow and your words will appear as text and I will reply. You can also type here.')
+        :(lang==='bn'
+          ?'দুঃখিত, আপনার কথা শুনতে পাচ্ছি না। ইন্টারনেট ঠিক আছে কিনা দেখুন, মাইক বাটনে চাপ দিয়ে আবার বলুন — অথবা এখানে লিখে জিজ্ঞাসা করুন, আমি মুখে উত্তর দেবো।'
+          :'Sorry, I cannot hear you. Please check your internet, tap the mic button and speak again — or type here and I will answer out loud.'),'bot');
+      if(inAppBrowser)chromeCallAction();
     }
     /* onend normally follows onerror and restarts listening; if it never
        comes (wedged session), force a fresh start */
@@ -3027,7 +3658,7 @@ function updateCallUI(){
   panel.classList.toggle('in-call',callActive);
   panel.classList.toggle('speaking',speaking);
   panel.classList.toggle('listening',listening);
-  panel.classList.toggle('mic-live',callActive&&(micIsLive()||listening||recogStarting));
+  panel.classList.toggle('mic-live',callActive&&(micIsLive()||listening||recogStarting||recogWanted));
   var modelName=MODELS[model][lang];
   var state;
   if(!callActive)state=lang==='bn'?'অনলাইন · ভিডিও কলে কথা বলুন':'Online · tap for video call';
@@ -3042,14 +3673,14 @@ function updateCallUI(){
   var vn=$('videoName');if(vn)vn.textContent=lang==='bn'?MODELS[model].nameBn:MODELS[model].nameEn;
   var wf=$('waveform');
   if(wf){
-    wf.className='waveform'+(speaking?' wf-salesman':((listening||recogStarting)?' wf-customer':(!recogWanted&&callActive?' wf-muted':'')))+((micIsLive()||listening||recogStarting)?' wf-micon':'');
+    wf.className='waveform'+(speaking?' wf-salesman':((listening||recogStarting)?' wf-customer':(!recogWanted&&callActive?' wf-muted':'')))+((micIsLive()||listening||recogStarting||recogWanted)?' wf-micon':'');
     $('wfLabel').textContent=speaking?(lang==='bn'?MODELS[model].nameBn+' বলছেন':MODELS[model].nameEn+' speaking')
       :((listening||recogStarting)?(lang==='bn'?'আপনি বলুন':'You speak')
       :(!recogWanted&&callActive?(lang==='bn'?'মাইক বন্ধ':'Mic off'):(micIsLive()?(lang==='bn'?'মাইক চালু আছে':'Mic is on'):(lang==='bn'?'শুনছি…':'Listening…'))));
   }
   $('callMic').classList.toggle('muted',callActive&&!recogWanted&&!speaking);
-  $('callMic').classList.toggle('mic-live',callActive&&(micIsLive()||listening||recogStarting));
-  $('callMic').setAttribute('aria-label',(micIsLive()||listening||recogStarting)?(lang==='bn'?'মাইক্রোফোন চালু আছে':'Microphone is on'):'Microphone');
+  $('callMic').classList.toggle('mic-live',callActive&&(micIsLive()||listening||recogStarting||recogWanted));
+  $('callMic').setAttribute('aria-label',(micIsLive()||listening||recogStarting||recogWanted)?(lang==='bn'?'মাইক্রোফোন চালু আছে':'Microphone is on'):'Microphone');
   if(!callActive)setCaption('');
 }
 /* customer waveform level, driven by recognition speech events */
@@ -3151,6 +3782,15 @@ function releaseMicStream(){
 /* Permission already granted (returning customer, unmute): open the
    stream again without a prompt and keep it for the call. */
 function ensureMicHeld(){
+  /* Never hold a getUserMedia stream during the call. Holding it
+     while the model spoke and releasing it before listening meant
+     the microphone changed hands before every single question;
+     on the customer's phone recognition then never transcribed
+     anything — mic on, "listening", but no text and no reply.
+     Recognition alone owns the microphone for the whole call, so
+     the phone's mic indicator shows while listening and the words
+     actually come back. Permission stays granted throughout. */
+  if(callActive)return;
   if(micIsLive()){
     if(micAudioCtx&&micAudioCtx.state==='suspended'&&micAudioCtx.resume)micAudioCtx.resume().catch(function(){});
     return;
@@ -3225,23 +3865,27 @@ function refreshMicPermCard(){
   var show=micInsecure||(!!SpeechRecog&&micPermState!=='granted'&&micPermState!=='unavailable');
   card.hidden=!show;
   card.classList.toggle('denied',micPermState==='denied'&&micAskFailedWhileDenied);
-  $('micPermTitle').textContent=lang==='bn'
-    ?'সেলসম্যানের সাথে কথা বলতে মাইক্রোফোনের অনুমতি দিন'
-    :'Allow microphone to talk to the salesman';
+  $('micPermTitle').textContent=micInsecure
+    ?(lang==='bn'?'এই http লিংকে মাইক্রোফোনের অনুমতি দেওয়া যায় না':'Microphone permission cannot be given on this http link')
+    :(lang==='bn'
+      ?'সেলসম্যানের সাথে কথা বলতে মাইক্রোফোনের অনুমতি দিন'
+      :'Allow microphone to talk to the salesman');
   $('micPermBody').textContent=micInsecure
     ?(lang==='bn'
-      ?'বাটনে চাপ দিলে নিরাপদ পেজ খুলবে আর ব্রাউজার নিজেই অনুমতি চাইবে — Allow করুন, তাহলেই কল শুরু হবে আর কল চলাকালীন মাইক চালু থাকবে। আলাদা করে সেটিংসে যেতে হবে না।'
-      :'Tap the button and the secure page will open and the browser itself will ask — choose Allow and the call will start, with the microphone staying on during the call. No need to go to settings.')
+      ?'ব্রাউজার শুধু নিরাপদ https লিংকেই মাইক্রোফোনের অনুমতি চায়, http লিংকে চায় না — তাই এখানে অনুমতি দেওয়া যাচ্ছে না। নিচের বাটনে চাপ দিন, নিরাপদ https লিংক খুলবে আর ব্রাউজার নিজেই অনুমতি চাইবে — Allow করলেই কল শুরু হবে। সেটিংসে যেতে হবে না।'
+      :'Browsers only ask for microphone permission on a secure https link, never on http — that is why permission cannot be given here. Tap the button below: the secure https link will open and the browser itself will ask — choose Allow and the call will start. No need to go to settings.')
     :(micPermState==='denied'&&micAskFailedWhileDenied
       ?(lang==='bn'
         ?'ব্রাউজার অনুমতির প্রম্পট দেখাচ্ছে না। অ্যাড্রেস বারের আইকনে চাপ দিয়ে Microphone → Allow করুন, তারপর নিচের বাটনে চাপ দিন।'
         :'The browser is not showing the permission prompt. Tap the icon in the address bar, set Microphone to Allow, then tap the button below.')
       :(lang==='bn'
-        ?'বাটনে চাপ দিলেই ব্রাউজার নিজে অনুমতি চাইবে — Allow করুন, তাহলেই কল শুরু হবে আর কল চলাকালীন মাইক চালু থাকবে। আলাদা করে সেটিংসে যেতে হবে না।'
-        :'Tap the button and the browser itself will ask — choose Allow and the call will start, with the microphone staying on during the call. No need to go to settings.'));
+        ?'বাটনে চাপ দিলেই ব্রাউজার নিজে অনুমতি চাইবে — Allow করুন, তাহলেই কল শুরু হবে।'+(inAppBrowser?' অ্যাপের ভিতরের ব্রাউজারে কথা লেখা হয়ে না এলে Chrome ব্রাউজারে https লিংক খুলে কল করুন।':'')
+        :'Tap the button and the browser itself will ask — choose Allow and the call will start.'+(inAppBrowser?' If your voice does not turn into text inside this app\u2019s browser, open the https link in Chrome and call.':'')));
   $('micPermBtnText').textContent=micPermAsking
     ?(lang==='bn'?'অনুমতি চাওয়া হচ্ছে…':'Asking for permission…')
-    :(lang==='bn'?'মাইক্রোফোনের অনুমতি দিন':'Allow microphone');
+    :(micInsecure
+      ?(lang==='bn'?'নিরাপদ https লিংকে যান':'Go to the secure https link')
+      :(lang==='bn'?'মাইক্রোফোনের অনুমতি দিন':'Allow microphone'));
   $('micPermBtn').disabled=micPermAsking;
 }
 function checkMicPermission(){
@@ -3324,7 +3968,8 @@ function beginCall(){
   if(callActive)return;
   openChat();
   callActive=true;recogWanted=!!SpeechRecog;awaitingReply=false;pendingInterim='';clearLiveVoice();firstGoodRecogLang();recogErrors=0;hardErrors=0;hearFailShown=false;recogRestartDelay=350;micErrorShown=false;lastVoiceText='';noSpeechStreak=0;callDeadSince=0;awaitingSince=0;
-  micHoldBlocked=false;micCaptureErrors=0;silentDespiteVoice=0;clearTimeout(micHoldTimer);ensureMicHeld();
+  micHoldBlocked=false;micCaptureErrors=0;silentDespiteVoice=0;clearTimeout(micHoldTimer);
+  releaseMicStream(); /* hand the mic to recognition alone, see ensureMicHeld */
   if(speaking||speakQueue.length)stopSpeaking();
   stopListening();
   callStartedAt=Date.now();$('callTimer').textContent='00:00';var vt=$('videoTimer');if(vt)vt.textContent='00:00';
@@ -3348,15 +3993,20 @@ function beginCall(){
   updateCallUI();
   if(!SpeechRecog){
     addMsg(lang==='bn'
-      ?'আসসালামু আলাইকুম! এই ব্রাউজারে মাইকে কথা শোনার সুবিধা নেই, তাই আপনি লিখে জিজ্ঞাসা করুন — আমি মুখে উত্তর দেবো। মাইকে কথা বলতে Chrome ব্রাউজারে সাইটটি খুলুন।'
-      :'Hello! This browser cannot listen to your microphone, so please type your question — I will answer out loud. Open the site in Chrome to talk by voice.','bot');
+      ?'আসসালামু আলাইকুম! এই ব্রাউজারে মাইকে কথা শোনার সুবিধা নেই, তাই আপনি লিখে জিজ্ঞাসা করুন — আমি মুখে উত্তর দেবো। মাইকে কথা বলতে নিচের বাটনে চাপ দিয়ে Chrome ব্রাউজারে নিরাপদ https লিংকে খুলুন।'
+      :'Hello! This browser cannot listen to your microphone, so please type your question — I will answer out loud. To talk by voice, tap the button below to open the secure https link in Chrome.','bot');
+    chromeCallAction();
   }else{
     var nm=lang==='bn'?MODELS[model].nameBn:MODELS[model].nameEn;
     addMsg(pick('call-greet'+lang,lang==='bn'
       ?['আসসালামু আলাইকুম! আমি '+nm+'। বলুন, কী খুঁজছেন?',
         'আসসালামু আলাইকুম! '+nm+' বলছি। কোনটা দেখাবো, বলুন।']
       :['Hello! I am '+nm+'. What are you looking for?',
-        'Hello, '+nm+' here. What shall I show you?']),'bot');
+        'Hello, '+nm+' here. What shall I show you?'])
+      +(inAppBrowser?(lang==='bn'
+        ?' একটা কথা — অ্যাপের ভিতরের এই পপআপ/ব্রাউজারে মাইকের কথা লেখা হয়ে নাও আসতে পারে। কথা বললে লেখা না এলে নিচের বাটনে চাপ দিয়ে Chrome ব্রাউজারে নিরাপদ https লিংকে খুলে কল করুন।'
+        :' One thing — inside this app popup/browser your voice may not turn into text. If you speak and no text appears, tap the button below to open the secure https link in Chrome and call.') :''),'bot');
+    if(inAppBrowser)chromeCallAction();
   }
   updateCallUI();
   maybeListen(400); /* arm listening even if speech synthesis is unavailable */
@@ -3393,8 +4043,8 @@ if(window.speechSynthesis&&speechSynthesis.addEventListener){
 }
 function renderChips(){
   var chips=lang==='bn'
-    ?['শাড়ির দাম কত?','কিভাবে অর্ডার করবো?','ডেলিভারি চার্জ কত?','অর্ডার ট্র্যাক করবো']
-    :['How much is the saree?','How do I order?','Delivery charge?','Track my order'];
+    ?['শাড়ির দাম কত?','কিভাবে অর্ডার করবো?','ডেলিভারি চার্জ কত?','আমার অর্ডার চেক করুন']
+    :['How much is the saree?','How do I order?','Delivery charge?','Check my order'];
   $('chatChips').innerHTML=chips.map(function(c){return '<button type="button">'+c+'</button>'}).join('');
   Array.prototype.forEach.call($('chatChips').querySelectorAll('button'),function(b){
     b.onclick=function(){sendChat(b.textContent)};
@@ -3406,7 +4056,7 @@ function sendChat(text,source){
   lastInputWasVoice=(source==='voice');
   if(source==='voice'){
     var now=Date.now();
-    if(text===lastVoiceText&&now-lastVoiceAt<3000){clearLiveVoice();return} /* interim + final duplicate */
+    if(text===lastVoiceText&&now-lastVoiceAt<1000){clearLiveVoice();return} /* interim + final duplicate */
     lastVoiceText=text;lastVoiceAt=now;
     /* the live bubble the customer watched fill in becomes their
        sent message; a final result with no interim gets the same
@@ -3420,11 +4070,11 @@ function sendChat(text,source){
     typing.remove();
     try{salesmanReply(text)}
     catch(err){
-      /* never leave a question unanswered */
+      /* never leave a question unanswered, and never answer it with
+         an unrelated product pitch */
       try{
         var cl=detectLang(text);
-        addMsg(L(cl,'অবশ্যই! এই শাড়িটা দেখুন তো — পছন্দ হলে বলুন, অর্ডার করে দিচ্ছি।','Of course! Have a look at this saree — tell me if you like it and I will place the order.','Obosshoi! Ei saree ta dekhun to — pochondo hole bolun, order kore dichhi.'),'bot');
-        addChatCard(byId(2),cl);showProductOnPage(2);
+        addMsg(L(cl,'দুঃখিত, প্রশ্নটা ঠিক বুঝতে পারিনি। আরেকবার একটু অন্যভাবে বলুন তো — প্রোডাক্টের দাম, ডেলিভারি, অর্ডার চেক, নাকি অর্ডার করা নিয়ে জানতে চান?','Sorry, I did not quite understand. Please ask once more another way — is it about a product price, delivery, checking an order, or how to order?','Dukkhito, proshno ta thik bujhte parini. Arekbar ektu onnobhabe bolun to.'),'bot');
       }catch(e2){}
     }
     awaitingReply=false;awaitingSince=0;updateCallUI();maybeListen(150);
