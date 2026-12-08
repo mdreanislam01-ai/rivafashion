@@ -319,8 +319,8 @@ footer a{display:block;padding:6px 0;min-height:36px}footer p{line-height:1.7}
 .chat-chips button{border:1px solid var(--line);background:var(--lav2);border-radius:999px;min-height:36px;padding:6px 12px;font-weight:700;font-size:12.5px;color:var(--deep)}
 .chat-panel.in-call .chat-chips{display:none}
 /* video-call stage: salesman face + upper body, lip-sync, waveform */
-.chat-panel.in-call{height:min(672px,calc(100dvh - 24px))}
-.video-stage{display:none;position:relative;aspect-ratio:16/10.5;background:#cdbcf2;overflow:hidden;flex:none}
+.chat-panel.in-call{width:min(330px,calc(100vw - 24px));height:min(560px,calc(100dvh - 24px))}
+.video-stage{display:none;position:relative;aspect-ratio:16/8.6;background:#cdbcf2;overflow:hidden;flex:none}
 .chat-panel.in-call .video-stage{display:block}
 #videoImg{width:100%;height:100%;object-fit:cover;object-position:50% 27%;transform-origin:50% 32%;animation:breathe 4.6s ease-in-out infinite}
 .chat-panel.model-male #videoImg{object-position:50% 48%}
@@ -337,7 +337,11 @@ footer a{display:block;padding:6px 0;min-height:36px}footer p{line-height:1.7}
 #videoTimer{margin-left:auto;font-size:13px;background:rgba(29,7,51,.5);border-radius:999px;padding:3px 11px}
 .waveform{position:absolute;left:12px;right:12px;bottom:10px;display:flex;align-items:center;gap:10px;background:rgba(29,7,51,.55);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:7px 8px 7px 14px}
 .wf-label{color:#fff;font-size:12.5px;font-weight:800;white-space:nowrap;min-width:74px}
-.wf-bars{flex:1;display:flex;align-items:center;justify-content:center;gap:2.5px;height:28px;overflow:hidden}
+.wf-bars{flex:1;display:flex;align-items:center;justify-content:center;gap:2.5px;height:22px;overflow:hidden}
+.chat-panel.in-call .chat-card img{height:118px}
+.chat-panel.in-call .call-btn{width:42px;height:42px}
+.chat-panel.in-call .chat-head{padding:8px 12px}
+.chat-panel.in-call .chat-head .avatar{width:38px;height:38px}
 .wf-bars i{width:3.5px;height:4px;border-radius:99px;background:#c9b8e6;flex:none;transition:height .09s ease}
 .waveform.wf-salesman .wf-bars i{background:linear-gradient(180deg,#f472b6,#a855f7)}
 .waveform.wf-customer .wf-bars i{background:linear-gradient(180deg,#38bdf8,#22c55e)}
@@ -346,7 +350,7 @@ footer a{display:block;padding:6px 0;min-height:36px}footer p{line-height:1.7}
 .waveform.wf-customer .wf-mic{background:#16a34a;box-shadow:0 0 0 5px rgba(34,197,94,.3)}
 .waveform.wf-muted .wf-mic{background:#dc2626}
 .waveform.wf-muted .wf-mic:after{content:"";position:absolute;width:24px;height:2.5px;background:#fff;border-radius:99px;transform:rotate(-45deg)}
-@media(max-width:640px){.chat-panel.in-call{height:min(672px,calc(100dvh - 84px))}.wf-label{min-width:64px;font-size:11.5px}}
+@media(max-width:640px){.chat-panel.in-call{height:min(548px,calc(100dvh - 96px))}.wf-label{min-width:64px;font-size:11.5px}}
 @media(prefers-reduced-motion:reduce){#videoImg,.chat-panel.speaking #videoImg{animation:none}.chat-panel.speaking .mouth{animation:none;height:4%}}
 
 .chat-form{display:flex;gap:8px;padding:10px 12px 12px;background:#fff}
@@ -1956,6 +1960,7 @@ var MODELS={
 };
 var callActive=false,listening=false,speaking=false,awaitingReply=false,recogWanted=false;
 var speakQueue=[],recog=null,callStartedAt=0,callTimerInt=null,listenTimer=null,speakGen=0,speakPauseTimer=null;
+var pendingInterim='',interimTimer=null,recogLangIdx=0,recogErrors=0,micErrorShown=false,lastHeardAt=0,lastVoiceText='',lastVoiceAt=0,speakWatchdog=null;
 var SpeechRecog=window.SpeechRecognition||window.webkitSpeechRecognition||null;
 function setModel(m){
   model=MODELS[m]?m:'female';
@@ -2053,6 +2058,7 @@ function queueSpeak(text,cl){
   });
   processSpeakQueue();
 }
+
 function processSpeakQueue(){
   if(speaking)return;
   var next=speakQueue.shift();
@@ -2064,9 +2070,13 @@ function processSpeakQueue(){
   u.pitch=voicePitch(pv);u.rate=MODELS[model].rate;u.volume=1;
   speaking=true;updateCallUI();
   $('callCaption').textContent=(next.raw||next.text).replace(/\n+/g,' ');
-  var gen=++speakGen;
+  var gen=++speakGen,startedAt=Date.now(),idleChecks=0,finished=false;
+  var spokenText=next.preCleaned?next.text:speechText(next.text,next.cl);
+  var minMs=Math.min(6000,700+spokenText.length*75);
+  var maxMs=Math.min(18000,3500+spokenText.length*230);
   var done=function(){
-    if(gen!==speakGen)return;
+    if(finished||gen!==speakGen)return;finished=true;
+    clearInterval(speakWatchdog);speakWatchdog=null;
     if(next.pause){
       speakPauseTimer=setTimeout(function(){
         if(gen!==speakGen)return;
@@ -2075,12 +2085,36 @@ function processSpeakQueue(){
     }else{speaking=false;processSpeakQueue()}
   };
   u.onend=done;u.onerror=done;
-  try{speechSynthesis.speak(u)}catch(e){done()}
+  /* Watchdog: on many Android phones onend never fires (or speech pauses),
+     which used to freeze the call so the salesman never listened again. */
+  clearInterval(speakWatchdog);
+  speakWatchdog=setInterval(function(){
+    if(gen!==speakGen){clearInterval(speakWatchdog);return}
+    try{if(window.speechSynthesis&&speechSynthesis.paused)speechSynthesis.resume()}catch(e){}
+    var elapsed=Date.now()-startedAt;
+    var synthBusy=window.speechSynthesis&&(speechSynthesis.speaking||speechSynthesis.pending);
+    if(elapsed>minMs&&!synthBusy){idleChecks++;if(idleChecks>=2){done();return}}else idleChecks=0;
+    if(elapsed>maxMs){try{speechSynthesis.cancel()}catch(e){}done()}
+  },650);
+  try{speechSynthesis.speak(u);try{speechSynthesis.resume()}catch(e){}}catch(e){done()}
 }
+
 function stopSpeaking(){
   speakGen++;speakQueue=[];clearTimeout(speakPauseTimer);
+  clearInterval(speakWatchdog);speakWatchdog=null;
   if(window.speechSynthesis)try{speechSynthesis.cancel()}catch(e){}
   speaking=false;
+}
+
+function recogLangs(){return lang==='bn'?['bn-BD','bn-IN','bn','en-US']:['en-US','en-GB']}
+function flushInterim(){
+  var text=(pendingInterim||'').trim();pendingInterim='';
+  clearTimeout(interimTimer);interimTimer=null;
+  if(!text||!callActive)return;
+  stopListening();
+  if(speaking)stopSpeaking(); /* customer is talking over the salesman: answer now */
+  $('callCaption').textContent=text;
+  sendChat(text,'voice');
 }
 function ensureRecog(){
   if(!SpeechRecog)return null;
@@ -2093,32 +2127,66 @@ function ensureRecog(){
       if(e.results[i].isFinal)finalText+=e.results[i][0].transcript;
       else interim+=e.results[i][0].transcript;
     }
-    if(interim)$('callCaption').textContent=interim;
+    lastHeardAt=Date.now();recogErrors=0;
+    if(interim&&!finalText){
+      /* Android often shows interim words but never sends a final result.
+         If nothing more arrives shortly, treat what was heard as the question. */
+      pendingInterim=interim.trim();
+      $('callCaption').textContent=pendingInterim;
+      clearTimeout(interimTimer);
+      interimTimer=setTimeout(flushInterim,1300);
+    }
     if(finalText.trim()){
+      pendingInterim='';clearTimeout(interimTimer);interimTimer=null;
       $('callCaption').textContent=finalText.trim();
       recogWanted=true;
-      sendChat(finalText.trim());
+      stopListening();
+      if(speaking)stopSpeaking();
+      sendChat(finalText.trim(),'voice');
     }
   };
-  recog.onend=function(){listening=false;updateCallUI();maybeListen()};
+  recog.onspeechstart=function(){lastHeardAt=Date.now()};
+  recog.onend=function(){
+    listening=false;updateCallUI();
+    if(pendingInterim&&callActive){flushInterim();return}
+    maybeListen();
+  };
   recog.onerror=function(e){
     listening=false;
-    if(e.error==='audio-capture'&&micStream){stopMicStream();updateCallUI();maybeListen();return}
-    if(e.error==='not-allowed'||e.error==='service-not-allowed'){
-      recogWanted=false;
-      addMsg(lang==='bn'
-        ?'মাইক্রোফোনের অনুমতি পাইনি, তাই আপনার কথা শুনতে পারছি না। ব্রাউজারে মাইকের অনুমতি দিয়ে আবার কল করুন — অথবা এখানে লিখে জিজ্ঞাসা করুন, আমি মুখে উত্তর দেবো।'
-        :'Microphone permission was not granted, so I cannot hear you. Allow microphone access and call again — or type here and I will answer out loud.','bot');
+    var err=e&&e.error;
+    if(err==='not-allowed'||err==='service-not-allowed'){
+      recogWanted=false;updateCallUI();
+      if(!micErrorShown){micErrorShown=true;
+        addMsg(lang==='bn'
+          ?'মাইক্রোফোনের অনুমতি পাইনি, তাই আপনার কথা শুনতে পারছি না। ব্রাউজারে মাইকের অনুমতি দিয়ে আবার কল করুন — অথবা এখানে লিখে জিজ্ঞাসা করুন, আমি মুখে উত্তর দেবো।'
+          :'Microphone permission was not granted, so I cannot hear you. Allow microphone access and call again — or type here and I will answer out loud.','bot');}
+      return;
     }
-    updateCallUI();
+    if(err==='language-not-supported'){
+      var langs=recogLangs();
+      if(recogLangIdx<langs.length-1)recogLangIdx++;
+      updateCallUI();maybeListen();return;
+    }
+    if(err==='audio-capture'){stopMicStream();recogErrors++}
+    else if(err==='network')recogErrors++;
+    /* no-speech / aborted / network / audio-capture: just listen again */
+    updateCallUI();maybeListen();
   };
   return recog;
 }
+
 function startListening(){
   if(!callActive||!recogWanted||listening||speaking||awaitingReply)return;
   var r=ensureRecog();if(!r)return;
-  r.lang=lang==='bn'?'bn-BD':'en-US';
-  try{r.start();listening=true}catch(e){listening=false}
+  stopMicStream(); /* recognition must own the microphone */
+  var langs=recogLangs();
+  r.lang=langs[Math.min(recogLangIdx,langs.length-1)];
+  try{r.start();listening=true}
+  catch(e){
+    /* already running counts as listening; anything else retries shortly */
+    listening=true;
+    setTimeout(function(){if(callActive&&recogWanted&&!speaking&&!awaitingReply&&!pendingInterim){listening=false;maybeListen()}},2500);
+  }
   updateCallUI();
 }
 function stopListening(){
@@ -2128,7 +2196,7 @@ function stopListening(){
 function maybeListen(){
   if(!callActive||!recogWanted||speaking||awaitingReply||speakQueue.length)return;
   clearTimeout(listenTimer);
-  listenTimer=setTimeout(startListening,380);
+  listenTimer=setTimeout(startListening,160);
 }
 function fmtCallTime(ms){
   var s=Math.floor(ms/1000),m=Math.floor(s/60);s=s%60;
@@ -2162,17 +2230,16 @@ function updateCallUI(){
 }
 /* microphone permission + live level for the customer waveform */
 var micStream=null,micAnalyser=null,micCtx=null,micLevel=0,micDenied=false;
+
 function requestMic(){
-  if(micStream)return Promise.resolve(true);
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return Promise.resolve(false);
+  /* Ask for permission, then release the microphone immediately.
+     Holding a getUserMedia stream open blocks SpeechRecognition on
+     Android Chrome: the waveform moved but no words ever arrived. */
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return Promise.resolve(true);
   return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(function(stream){
-    micStream=stream;micDenied=false;
-    try{
-      micCtx=new (window.AudioContext||window.webkitAudioContext)();
-      var src=micCtx.createMediaStreamSource(stream);
-      micAnalyser=micCtx.createAnalyser();micAnalyser.fftSize=512;
-      src.connect(micAnalyser);
-    }catch(e){micAnalyser=null}
+    micDenied=false;
+    stream.getTracks().forEach(function(t){t.stop()});
+    micStream=null;micAnalyser=null;
     return true;
   }).catch(function(){micDenied=true;return false});
 }
@@ -2181,15 +2248,12 @@ function stopMicStream(){
   if(micCtx){try{micCtx.close()}catch(e){}micCtx=null}
   micAnalyser=null;micLevel=0;
 }
+
 function readMicLevel(){
-  if(!micAnalyser){micLevel=0;return}
-  var data=new Uint8Array(micAnalyser.fftSize);
-  micAnalyser.getByteTimeDomainData(data);
-  var sum=0;for(var i=0;i<data.length;i++){var d=(data[i]-128)/128;sum+=d*d}
-  var rms=Math.sqrt(sum/data.length);
-  micLevel=Math.min(1,rms*4.5);
+  var recent=Date.now()-lastHeardAt<1000;
+  var target=listening?(recent?0.85:0.38+Math.abs(Math.sin(wfPhase*.8))*.3):0;
+  micLevel+=(target-micLevel)*.35;
 }
-/* waveform bars: green/blue while the customer speaks, pink/purple while the salesman speaks */
 var wfBars=[],wfTimer=null,wfPhase=0;
 function buildWaveform(){
   var box=$('wfBars');if(!box||wfBars.length)return;
@@ -2201,9 +2265,9 @@ function waveformTick(){
   for(var i=0;i<wfBars.length;i++){
     var h;
     if(speaking)h=7+Math.abs(Math.sin(wfPhase+i*.7))*13+Math.random()*8;
-    else if(listening)h=4+micLevel*22*(0.55+Math.abs(Math.sin(wfPhase*1.4+i*.9))*.65)+Math.random()*2.5;
+    else if(listening)h=4+micLevel*18*(0.55+Math.abs(Math.sin(wfPhase*1.4+i*.9))*.65)+Math.random()*2.5;
     else h=4;
-    wfBars[i].style.height=Math.min(28,h)+'px';
+    wfBars[i].style.height=Math.min(22,h)+'px';
   }
 }
 function startWaveform(){buildWaveform();clearInterval(wfTimer);wfTimer=setInterval(waveformTick,80);waveformTick()}
@@ -2211,7 +2275,7 @@ function stopWaveform(){clearInterval(wfTimer);wfTimer=null;wfBars.forEach(funct
 function startCall(){
   if(callActive)return;
   openChat();
-  callActive=true;recogWanted=!!SpeechRecog;awaitingReply=false;
+  callActive=true;recogWanted=!!SpeechRecog;awaitingReply=false;pendingInterim='';recogLangIdx=0;recogErrors=0;micErrorShown=false;lastVoiceText='';
   callStartedAt=Date.now();$('callTimer').textContent='00:00';var vt=$('videoTimer');if(vt)vt.textContent='00:00';
   clearInterval(callTimerInt);
   callTimerInt=setInterval(function(){var t=fmtCallTime(Date.now()-callStartedAt);$('callTimer').textContent=t;var v=$('videoTimer');if(v)v.textContent=t},500);
@@ -2222,7 +2286,7 @@ function startCall(){
   requestMic().then(function(ok){
     if(!callActive)return;
     if(!ok&&SpeechRecog){
-      recogWanted=false;updateCallUI();
+      recogWanted=false;micErrorShown=true;updateCallUI();
       addMsg(lang==='bn'
         ?'মাইক্রোফোনের অনুমতি পাইনি, তাই আপনার কথা শুনতে পারছি না। ব্রাউজারে মাইকের অনুমতি দিয়ে আবার কল করুন — অথবা এখানে লিখে জিজ্ঞাসা করুন, আমি মুখে উত্তর দেবো।'
         :'Microphone permission was not granted, so I cannot hear you. Allow microphone access and call again — or type here and I will answer out loud.','bot');
@@ -2235,17 +2299,16 @@ function startCall(){
   }else{
     var nm=lang==='bn'?MODELS[model].nameBn:MODELS[model].nameEn;
     addMsg(pick('call-greet'+lang,lang==='bn'
-      ?['আসসালামু আলাইকুম! আমি '+nm+', রিভা ফ্যাশন থেকে বলছি। আজ আপনার জন্য সুন্দর কিছু দেখাই? কোন ধরনের পোশাক খুঁজছেন, বলুন তো। শুনছি।',
-        'আসসালামু আলাইকুম, কেমন আছেন? আমি '+nm+'। শাড়ি, থ্রি-পিস, কুর্তি — কোনটা দিয়ে শুরু করবো? বলুন, শুনছি।',
-        'আসসালামু আলাইকুম! '+nm+' বলছি রিভা ফ্যাশন থেকে। বাজেট বা পছন্দটা বললেই ঠিক জিনিসটা দেখিয়ে দিচ্ছি।']
-      :['Hello! I am '+nm+' from Riva Fashion. Shall I show you something beautiful today? What kind of outfit are you looking for? I am listening.',
-        'Hello, how are you? I am '+nm+'. A saree, three-piece or kurti — where shall we start? I am listening.']),'bot');
+      ?['আসসালামু আলাইকুম! আমি '+nm+'। বলুন, কী খুঁজছেন? শুনছি।',
+        'আসসালামু আলাইকুম! '+nm+' বলছি। শাড়ি, থ্রি-পিস, কুর্তি — কোনটা দেখাবো? বলুন।']
+      :['Hello! I am '+nm+'. What are you looking for? I am listening.',
+        'Hello, '+nm+' here. A saree, three-piece or kurti — what shall I show you?']),'bot');
   }
   updateCallUI();
 }
 function endCall(silent){
   if(!callActive)return;
-  callActive=false;recogWanted=false;awaitingReply=false;
+  callActive=false;recogWanted=false;awaitingReply=false;pendingInterim='';clearTimeout(interimTimer);interimTimer=null;
   clearInterval(callTimerInt);clearTimeout(listenTimer);
   stopListening();stopSpeaking();stopWaveform();stopMicStream();
   $('callTimer').textContent='00:00';
@@ -2273,12 +2336,30 @@ function renderChips(){
     b.onclick=function(){sendChat(b.textContent)};
   });
 }
-function sendChat(text){
+
+function sendChat(text,source){
   text=(text||'').trim();if(!text)return;
+  if(source==='voice'){
+    var now=Date.now();
+    if(text===lastVoiceText&&now-lastVoiceAt<3000)return; /* interim + final duplicate */
+    lastVoiceText=text;lastVoiceAt=now;
+  }
   addMsg(text,'user');$('chatInput').value='';
   if(callActive){awaitingReply=true;updateCallUI()}
   var typing=addMsg('•••','bot typing');
-  setTimeout(function(){typing.remove();salesmanReply(text);awaitingReply=false;updateCallUI();maybeListen()},450+Math.random()*450);
+  setTimeout(function(){
+    typing.remove();
+    try{salesmanReply(text)}
+    catch(err){
+      /* never leave a question unanswered */
+      try{
+        var cl=detectLang(text);
+        addMsg(L(cl,'অবশ্যই! এই শাড়িটা দেখুন তো — পছন্দ হলে বলুন, অর্ডার করে দিচ্ছি।','Of course! Have a look at this saree — tell me if you like it and I will place the order.','Obosshoi! Ei saree ta dekhun to — pochondo hole bolun, order kore dichhi.'),'bot');
+        addChatCard(byId(2),cl);showProductOnPage(2);
+      }catch(e2){}
+    }
+    awaitingReply=false;updateCallUI();maybeListen();
+  },callActive?120:380);
 }
 function openChat(){
   if(!$('chatPanel').classList.contains('open'))setModel('female');
@@ -2312,6 +2393,7 @@ $('chatClose').onclick=closeChat;
 $('callStart').onclick=startCall;
 $('callEnd').onclick=function(){endCall(false)};
 $('callMic').onclick=toggleMic;
+var videoStageEl=$('videoStage');if(videoStageEl)videoStageEl.onclick=function(){if(callActive&&speaking){stopSpeaking();recogWanted=true;updateCallUI();maybeListen()}};
 $('chatMic').onclick=toggleMic;
 Array.prototype.forEach.call(document.querySelectorAll('[data-model]'),function(b){
   b.onclick=function(){
