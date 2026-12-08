@@ -335,9 +335,28 @@ footer a{display:block;padding:6px 0;min-height:36px}footer p{line-height:1.7}
 .mic-perm.denied .mic-perm-icon{background:#dc2626}
 .chat-msgs{flex:1;overflow:auto;padding:13px 12px;background:linear-gradient(180deg,var(--lav2),#fff);display:flex;flex-direction:column;gap:10px}
 .chat-msgs>*{flex:none}
-.msg{max-width:90%;padding:10px 13px;border-radius:16px;line-height:1.6;font-size:14.5px;white-space:pre-line;overflow-wrap:anywhere}
+.msg{max-width:90%;padding:10px 13px;border-radius:16px;line-height:1.6;font-size:14.5px;white-space:pre-line;overflow-wrap:anywhere;animation:msgIn .25s ease}
+@keyframes msgIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .msg.bot{background:#fff;border:1px solid var(--line);border-bottom-left-radius:6px;align-self:flex-start;box-shadow:0 6px 18px rgba(80,25,130,.06)}
 .msg.user{background:var(--purple);color:#fff;border-bottom-right-radius:6px;align-self:flex-end}
+/* who is speaking, written inside the bubble: the model's name on
+   theirs, "আপনি" on the customer's — so both sides of the voice
+   call read as text in the chat, Messenger style */
+.msg .msg-who{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;line-height:1.3;margin-bottom:3px}
+.msg.bot .msg-who{color:var(--pink)}
+.msg.user .msg-who{color:#e9dcff}
+.msg .msg-who svg{width:13px;height:13px;flex:none}
+.msg .msg-text{display:block}
+/* the customer's words while they are still speaking: the bubble
+   fills in live, ringed green like the listening state, then
+   settles into a normal sent message when the sentence ends */
+.msg.voice-live{box-shadow:0 0 0 2px #22c55e,0 10px 24px rgba(22,163,74,.28)}
+.msg.voice-live .live-dots{display:inline-flex;gap:3px;margin-left:2px}
+.msg.voice-live .live-dots i{width:5px;height:5px;border-radius:50%;background:#86efac;animation:liveDot 1s ease-in-out infinite}
+.msg.voice-live .live-dots i:nth-child(2){animation-delay:.18s}
+.msg.voice-live .live-dots i:nth-child(3){animation-delay:.36s}
+@keyframes liveDot{50%{opacity:.25;transform:translateY(-2px)}}
+@media(prefers-reduced-motion:reduce){.msg{animation:none}.msg.voice-live .live-dots i{animation:none}}
 .msg.typing{color:var(--muted);letter-spacing:3px}
 .chat-card{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;align-self:flex-start;width:min(300px,92%);box-shadow:0 10px 26px rgba(80,25,130,.1)}
 .chat-card img{width:100%;height:170px;object-fit:cover;object-position:top}
@@ -416,6 +435,10 @@ footer a{display:block;padding:6px 0;min-height:36px}footer p{line-height:1.7}
 /* live caption floats under the waveform, beside the model box */
 .chat-panel.in-call .call-caption{position:absolute;top:106px;left:10px;z-index:4;width:calc(100% - 118px);margin:0;padding:6px 11px;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 24px rgba(29,7,51,.18);font-size:13.5px;line-height:1.5;color:var(--ink);font-weight:600;-webkit-line-clamp:2}
 .chat-panel.in-call .call-caption:empty{display:none}
+/* caption colour tells whose words these are at a glance:
+   green for the customer, pink for the model */
+.chat-panel.in-call .call-caption.cap-customer{background:#f0fdf4;border-color:#86efac}
+.chat-panel.in-call .call-caption.cap-model{background:#fdf2f8;border-color:#f9a8d4}
 .chat-panel.in-call .call-bar{order:2;flex:none;padding:7px 10px;border-bottom:0;border-top:1px solid var(--line)}
 .chat-panel.in-call .chat-form{order:3;flex:none}
 .chat-panel.in-call .call-btn{width:42px;height:42px}
@@ -1356,11 +1379,66 @@ function pdesc(p,cl){return cl==='bn'?p.dbn:(cl==='bl'?PDESC_BL[p.id]:p.den)}
 function byId(id){for(var i=0;i<PRODUCTS.length;i++)if(PRODUCTS[i].id===id)return PRODUCTS[i];return null}
 function noteShown(p){convo.last=p.id;convo.shown[p.id]=(convo.shown[p.id]||0)+1}
 function scrollChat(){var m=$('chatMsgs');m.scrollTop=m.scrollHeight;setTimeout(function(){m.scrollTop=m.scrollHeight},60)}
-function addMsg(text,who){
-  var d=document.createElement('div');d.className='msg '+(who||'bot');d.textContent=text;
+/* live caption beside the model box; who='customer' tints it green,
+   who='model' pink, so whose words are on screen is always clear */
+function setCaption(text,who){
+  var c=$('callCaption');if(!c)return;
+  c.textContent=text||'';
+  c.classList.toggle('cap-customer',who==='customer');
+  c.classList.toggle('cap-model',who==='model');
+}
+var MIC_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>';
+function msgBubble(text,who,label){
+  var d=document.createElement('div');d.className='msg '+who;
+  if(label){
+    var w=document.createElement('span');w.className='msg-who';
+    if(who==='user')w.innerHTML=MIC_SVG;
+    var wl=document.createElement('span');wl.className='msg-who-label';wl.textContent=label;w.appendChild(wl);
+    d.appendChild(w);
+    var t=document.createElement('span');t.className='msg-text';t.textContent=text;d.appendChild(t);
+  }else d.textContent=text;
   $('chatMsgs').appendChild(d);scrollChat();
-  if((who||'bot')==='bot'&&callActive)queueSpeak(text,chatLangOf(text));
   return d;
+}
+function addMsg(text,who){
+  who=who||'bot';
+  /* during a call the model's words carry their name, just as the
+     customer's voice words carry "আপনি" — both sides in writing */
+  var label=(who==='bot'&&callActive)?(lang==='bn'?MODELS[model].nameBn:MODELS[model].nameEn):'';
+  var d=msgBubble(text,who,label);
+  if(who==='bot'&&callActive)queueSpeak(text,chatLangOf(text));
+  return d;
+}
+/* The customer's voice, written live into the chat like the model's
+   text: interim recognition words fill a bubble on the customer's
+   side as they speak, and when the sentence finishes that same
+   bubble becomes their sent message — no duplicate, nothing lost. */
+var liveVoiceMsg=null;
+function showLiveVoice(text){
+  text=(text||'').trim();if(!text)return;
+  if(!liveVoiceMsg||!liveVoiceMsg.isConnected){
+    liveVoiceMsg=msgBubble(text,'user',lang==='bn'?'আপনি বলছেন':'You are saying');
+    liveVoiceMsg.classList.add('voice-live');
+    var dots=document.createElement('span');dots.className='live-dots';dots.setAttribute('aria-hidden','true');
+    dots.innerHTML='<i></i><i></i><i></i>';
+    liveVoiceMsg.querySelector('.msg-who').appendChild(dots);
+  }else{
+    liveVoiceMsg.querySelector('.msg-text').textContent=text;
+    scrollChat();
+  }
+}
+function finalizeLiveVoice(text){
+  if(!liveVoiceMsg||!liveVoiceMsg.isConnected){liveVoiceMsg=null;return false}
+  liveVoiceMsg.querySelector('.msg-text').textContent=text;
+  liveVoiceMsg.querySelector('.msg-who-label').textContent=lang==='bn'?'আপনি':'You';
+  var dots=liveVoiceMsg.querySelector('.live-dots');if(dots)dots.remove();
+  liveVoiceMsg.classList.remove('voice-live');
+  liveVoiceMsg=null;scrollChat();
+  return true;
+}
+function clearLiveVoice(){
+  if(liveVoiceMsg&&liveVoiceMsg.isConnected)liveVoiceMsg.remove();
+  liveVoiceMsg=null;
 }
 function addChatCard(p,cl){
   var d=document.createElement('div');d.className='chat-card';
@@ -2586,7 +2664,7 @@ function chunkSpeech(s){
   return chunks.length?chunks:[s];
 }
 function queueSpeak(text,cl){
-  if(!window.speechSynthesis){$('callCaption').textContent=text.replace(/\n+/g,' ');return}
+  if(!window.speechSynthesis){setCaption((lang==='bn'?MODELS[model].nameBn:MODELS[model].nameEn)+': '+text.replace(/\n+/g,' '),'model');return}
   cl=cl||lang;
   var chunks=chunkSpeech(speechText(text,cl));
   /* every chunk is bound to the model who is speaking it, so its
@@ -2614,7 +2692,7 @@ function processSpeakQueue(){
   if(pv&&pv.voice){u.voice=pv.voice;u.lang=pv.voice.lang}else u.lang=next.cl==='bn'?'bn-BD':'en-US';
   u.pitch=voicePitch(pv,next.model||model);u.rate=MODELS[next.model||model].rate;u.volume=1;
   speaking=true;updateCallUI();
-  $('callCaption').textContent=(next.raw||next.text).replace(/\n+/g,' ');
+  setCaption((lang==='bn'?MODELS[next.model||model].nameBn:MODELS[next.model||model].nameEn)+': '+(next.raw||next.text).replace(/\n+/g,' '),'model');
   var gen=++speakGen,startedAt=Date.now(),idleChecks=0,finished=false,utteranceStarted=false;
   var spokenText=next.preCleaned?next.text:speechText(next.text,next.cl);
   var minMs=Math.min(3500,600+spokenText.length*45);
@@ -2689,7 +2767,7 @@ function flushInterim(){
   if(!text||!callActive)return;
   stopListening();
   if(speaking)stopSpeaking(); /* customer is talking over the salesman: answer now */
-  $('callCaption').textContent=text;
+  setCaption((lang==='bn'?'আপনি: ':'You: ')+text,'customer');
   sendChat(text,'voice');
 }
 /* Listening engine. A fresh SpeechRecognition object is created for every
@@ -2719,7 +2797,7 @@ function startListening(){
   r.onstart=function(){
     if(session!==recogSession)return;
     clearTimeout(recogStartTimer);recogStarting=false;listening=true;
-    $('callCaption').textContent=lang==='bn'?'শুনছি… বলুন':'Listening… please speak';
+    setCaption(lang==='bn'?'শুনছি… বলুন':'Listening… please speak');
     updateCallUI();
   };
   r.onspeechstart=function(){if(session===recogSession)lastHeardAt=Date.now()};
@@ -2729,34 +2807,43 @@ function startListening(){
   };
   r.onresult=function(e){
     if(session!==recogSession)return;
-    var interim='',finalText='';
-    for(var i=e.resultIndex;i<e.results.length;i++){
-      if(e.results[i].isFinal)finalText+=e.results[i][0].transcript;
-      else interim+=e.results[i][0].transcript;
+    /* read every result from the start, not just from resultIndex:
+       a sentence heard in two segments used to lose its first half */
+    var interimParts=[],finalParts=[];
+    for(var i=0;i<e.results.length;i++){
+      var part=(e.results[i][0].transcript||'').trim();
+      if(!part)continue;
+      if(e.results[i].isFinal)finalParts.push(part);else interimParts.push(part);
     }
+    var interim=interimParts.join(' '),finalText=finalParts.join(' ');
     lastHeardAt=Date.now();recogErrors=0;hardErrors=0;hearFailShown=false;recogRestartDelay=350;noSpeechStreak=0;micCaptureErrors=0;silentDespiteVoice=0;
-    if(interim&&!finalText){
-      /* Android often shows interim words but never sends a final result.
-         If nothing more arrives shortly, treat what was heard as the question. */
-      pendingInterim=interim.trim();
-      $('callCaption').textContent=pendingInterim;
+    if(interim){
+      /* the customer is still speaking: write their words into the
+         chat live, exactly like the model's text, and keep the whole
+         sentence (any finished segment plus what is being said now).
+         Android often shows interim words but never sends a final
+         result, so if nothing more arrives shortly, what was heard
+         becomes the question. */
+      pendingInterim=(finalText?finalText+' ':'')+interim;
+      showLiveVoice(pendingInterim);
+      setCaption((lang==='bn'?'আপনি: ':'You: ')+pendingInterim,'customer');
       clearTimeout(interimTimer);
-      interimTimer=setTimeout(flushInterim,900);
-    }
-    if(finalText.trim()){
+      interimTimer=setTimeout(flushInterim,1200);
+    }else if(finalText){
       pendingInterim='';clearTimeout(interimTimer);interimTimer=null;
-      $('callCaption').textContent=finalText.trim();
+      showLiveVoice(finalText);
+      setCaption((lang==='bn'?'আপনি: ':'You: ')+finalText,'customer');
       recogWanted=true;
       stopListening();
       if(speaking)stopSpeaking();
-      sendChat(finalText.trim(),'voice');
+      sendChat(finalText,'voice');
     }
   };
   r.onerror=function(e){
     if(session!==recogSession)return;
     var err=e&&e.error;
     if(err==='not-allowed'||err==='service-not-allowed'){
-      recogWanted=false;listening=false;recogStarting=false;clearTimeout(recogStartTimer);
+      recogWanted=false;listening=false;recogStarting=false;clearTimeout(recogStartTimer);pendingInterim='';clearLiveVoice();
       /* on an insecure (http) page the browser cannot even ask, so this
          is not a refusal — never label it "blocked, go to settings" */
       micPermState=micInsecure?'insecure':'denied';refreshMicPermCard();updateCallUI();
@@ -2799,7 +2886,7 @@ function startListening(){
     hardErrors++;recogErrors++;
     if(hardErrors>=2)advanceRecogLang();
     recogRestartDelay=Math.min(500*hardErrors,4000);
-    if(hardErrors>=2)$('callCaption').textContent=lang==='bn'?'শুনতে সমস্যা হচ্ছে, আবার চেষ্টা করছি…':'Having trouble hearing, trying again…';
+    if(hardErrors>=2)setCaption(lang==='bn'?'শুনতে সমস্যা হচ্ছে, আবার চেষ্টা করছি…':'Having trouble hearing, trying again…');
     if(hardErrors>=6&&!hearFailShown){
       hearFailShown=true;
       addMsg(lang==='bn'
@@ -2881,7 +2968,7 @@ function updateCallUI(){
   $('callMic').classList.toggle('muted',callActive&&!recogWanted&&!speaking);
   $('callMic').classList.toggle('mic-live',callActive&&micIsLive());
   $('callMic').setAttribute('aria-label',micIsLive()?(lang==='bn'?'মাইক্রোফোন চালু আছে':'Microphone is on'):'Microphone');
-  if(!callActive)$('callCaption').textContent='';
+  if(!callActive)setCaption('');
 }
 /* customer waveform level, driven by recognition speech events */
 var micLevel=0,micLoudAt=0;
@@ -3122,7 +3209,7 @@ function startCall(){
 function beginCall(){
   if(callActive)return;
   openChat();
-  callActive=true;recogWanted=!!SpeechRecog;awaitingReply=false;pendingInterim='';firstGoodRecogLang();recogErrors=0;hardErrors=0;hearFailShown=false;recogRestartDelay=350;micErrorShown=false;lastVoiceText='';noSpeechStreak=0;callDeadSince=0;awaitingSince=0;
+  callActive=true;recogWanted=!!SpeechRecog;awaitingReply=false;pendingInterim='';clearLiveVoice();firstGoodRecogLang();recogErrors=0;hardErrors=0;hearFailShown=false;recogRestartDelay=350;micErrorShown=false;lastVoiceText='';noSpeechStreak=0;callDeadSince=0;awaitingSince=0;
   micHoldBlocked=false;micCaptureErrors=0;silentDespiteVoice=0;clearTimeout(micHoldTimer);ensureMicHeld();
   if(speaking||speakQueue.length)stopSpeaking();
   stopListening();
@@ -3162,7 +3249,7 @@ function beginCall(){
 }
 function endCall(silent){
   if(!callActive)return;
-  callActive=false;recogWanted=false;awaitingReply=false;pendingInterim='';clearTimeout(interimTimer);interimTimer=null;
+  callActive=false;recogWanted=false;awaitingReply=false;pendingInterim='';clearTimeout(interimTimer);interimTimer=null;clearLiveVoice();
   clearInterval(callTimerInt);clearTimeout(listenTimer);
   stopListening();stopSpeaking();stopWaveform();releaseMicStream();
   setLids(0);blinkStartAt=-1;mouthAlpha=0;drawMouth(lipCur);
@@ -3176,7 +3263,7 @@ function toggleMic(){
   if(micInsecure){refreshMicPermCard();goSecureForMic();return}
   if(!callActive){startCall();return}
   if(speaking){stopSpeaking();recogWanted=true;ensureMicHeld();updateCallUI();maybeListen();return}
-  if(listening||(recogWanted&&hardErrors===0&&!hearFailShown)){recogWanted=false;stopListening();releaseMicStream();updateCallUI();return}
+  if(listening||(recogWanted&&hardErrors===0&&!hearFailShown)){recogWanted=false;pendingInterim='';clearTimeout(interimTimer);interimTimer=null;clearLiveVoice();stopListening();releaseMicStream();updateCallUI();return}
   /* mic was off or permission was refused: ask again inside this tap */
   if(SpeechRecog&&micPermSupported()&&micPermState!=='granted'){
     requestMicPermission(function(granted){
@@ -3205,10 +3292,14 @@ function sendChat(text,source){
   lastInputWasVoice=(source==='voice');
   if(source==='voice'){
     var now=Date.now();
-    if(text===lastVoiceText&&now-lastVoiceAt<3000)return; /* interim + final duplicate */
+    if(text===lastVoiceText&&now-lastVoiceAt<3000){clearLiveVoice();return} /* interim + final duplicate */
     lastVoiceText=text;lastVoiceAt=now;
-  }
-  addMsg(text,'user');$('chatInput').value='';
+    /* the live bubble the customer watched fill in becomes their
+       sent message; a final result with no interim gets the same
+       labelled bubble, so voice words always appear as text */
+    if(!finalizeLiveVoice(text)){showLiveVoice(text);finalizeLiveVoice(text)}
+  }else addMsg(text,'user');
+  $('chatInput').value='';
   if(callActive){awaitingReply=true;awaitingSince=Date.now();updateCallUI()}
   var typing=addMsg('•••','bot typing');
   setTimeout(function(){
@@ -3282,7 +3373,7 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-model]'),function(
       ?(lang==='bn'?'আসসালামু আলাইকুম, আমি ইরা — Riva Fashion-এর মেয়ে সেলসম্যান। এখন থেকে আমিই কথা বলবো।':'Hello, I am Ira, the female salesman at Riva Fashion. I will talk with you now.')
       :(lang==='bn'?'আসসালামু আলাইকুম, আমি রিয়ান — Riva Fashion-এর ছেলে সেলসম্যান। এখন থেকে আমিই কথা বলবো।':'Hello, I am Riyan, the male salesman at Riva Fashion. I will talk with you now.');
     if(callActive)addMsg(line,'bot');
-    else{queueSpeak(line,lang);$('callCaption').textContent=''}
+    else{queueSpeak(line,lang);setCaption('')}
   };
 });
 $('chatForm').addEventListener('submit',function(e){e.preventDefault();sendChat($('chatInput').value)});
