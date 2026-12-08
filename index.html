@@ -2187,6 +2187,11 @@ var callActive=false,listening=false,speaking=false,awaitingReply=false,recogWan
 var speakQueue=[],recog=null,callStartedAt=0,callTimerInt=null,listenTimer=null,speakGen=0,speakPauseTimer=null;
 var pendingInterim='',interimTimer=null,recogLangIdx=0,recogErrors=0,micErrorShown=false,lastHeardAt=0,lastVoiceText='',lastVoiceAt=0,speakWatchdog=null;
 var recogStarting=false,recogSession=0,recogStartTimer=null,hardErrors=0,hearFailShown=false,recogRestartDelay=350;
+var recogSpeechAt=0,recogResultSeen=false,recogWatchTimer=null,recogSpeechTimer=null,micReleaseWait=false;
+var voiceNoTextCount=0,voiceNoTextShownAt=0;
+/* Facebook / Messenger / Instagram in-app browsers and Android WebViews:
+   speech recognition there is fragile, so failures get a clear fallback */
+var inAppBrowser=/FBAN|FBAV|FB_IAB|Instagram|Messenger|; wv\)/i.test(navigator.userAgent||'');
 var SpeechRecog=window.SpeechRecognition||window.webkitSpeechRecognition||null;
 /* the browser only ever shows its microphone Allow prompt on a secure
    page; on http it silently refuses, which looked like "blocked" */
@@ -2692,11 +2697,12 @@ function queueSpeak(text,cl){
 function processSpeakQueue(){
   if(speaking)return;
   var next=speakQueue.shift();
-  if(!next){updateCallUI();maybeListen(150);return}
+  if(!next){if(callActive&&!recogWanted)releaseMicStream();updateCallUI();maybeListen(150);return}
   /* a chunk queued by the previous model is dropped, never spoken
      by the new model in the old model's voice */
   if(next.model&&next.model!==model){processSpeakQueue();return}
   stopListening();
+  ensureMicHeld(); /* mic stays visibly on while the model speaks */
   var u=new SpeechSynthesisUtterance(next.preCleaned?next.text:speechText(next.text,next.cl));
   var pv=pickVoice(next.cl,next.model||model);
   /* verify once more at speak time: a known opposite-gender voice
@@ -2790,15 +2796,45 @@ function flushInterim(){
    listening only becomes true on onstart, a start that never takes is
    killed and retried, and hard errors back off instead of restarting in a
    tight loop that starves the speech service. Microphone permission is
-   asked for explicitly before the call (see requestMicPermission) and
-   that stream is then held open for the whole call, like Messenger, so
-   the phone's microphone indicator stays on and the customer can see
-   the mic is live; it is released only on mute or when the call ends.
-   If recognition reports audio-capture repeatedly, or hears nothing
-   while the level meter shows the customer speaking, the held stream
-   is released and recognition carries on alone. */
+   asked for explicitly before the call (see requestMicPermission).
+   The granted stream is held only while the model is speaking, so the
+   phone's microphone indicator stays on for the whole call; while the
+   customer is being listened to, recognition alone owns the microphone.
+   Holding the stream during listening starved recognition on Android
+   and in in-app browsers: the mic showed on, the UI said "listening",
+   but no words were ever transcribed and the model never replied.
+   A session that hears a voice but produces no words, or hangs with
+   no result at all, is killed and restarted fresh (next language), and
+   the model answers asking the customer to say it again instead of
+   staying silent. */
+function voiceNoTranscript(session){
+  if(session!==recogSession||recogResultSeen||!callActive||!recogWanted)return;
+  /* a voice was heard but no words came back: restart recognition in
+     the next language and let the model reply, never silence */
+  voiceNoTextCount++;
+  stopListening();advanceRecogLang();
+  if(Date.now()-voiceNoTextShownAt>20000){
+    voiceNoTextShownAt=Date.now();
+    addMsg(inAppBrowser&&voiceNoTextCount>=2
+      ?(lang==='bn'
+        ?'আপনার কথা শুনেছি, কিন্তু এই অ্যাপের ভিতরের ব্রাউজারে কথাটা লেখা হয়ে আসছে না। সাইটটা Chrome ব্রাউজারে খুলে কল করুন, তাহলেই আমি শুনে উত্তর দেবো। এখানে লিখে জিজ্ঞাসা করলেও উত্তর দিচ্ছি।'
+        :'I heard your voice, but this in-app browser is not turning it into words. Please open the site in Chrome and call — then I can hear and reply. You can also type here and I will answer.')
+      :(lang==='bn'
+        ?'আপনার কথা শুনেছি, কিন্তু পরিষ্কার বুঝতে পারিনি। আরেকবার একটু ধীরে বলুন তো — আমি শুনছি।'
+        :'I heard you, but could not make out the words. Please say it once more, a little slowly — I am listening.'),'bot');
+  }else maybeListen(350);
+}
 function startListening(){
-  if(!callActive||!recogWanted||listening||recogStarting||speaking||awaitingReply||!SpeechRecog)return;
+  if(!callActive||!recogWanted||listening||recogStarting||micReleaseWait||speaking||awaitingReply||!SpeechRecog)return;
+  if(micIsLive()){
+    /* recognition must own the microphone alone while listening:
+       release the held stream and give the phone a moment to hand
+       the mic over before recognition starts */
+    releaseMicStream();micHoldWanted=true;micReleaseWait=true;updateCallUI();
+    clearTimeout(listenTimer);
+    listenTimer=setTimeout(function(){micReleaseWait=false;startListening()},350);
+    return;
+  }
   var r;
   try{r=new SpeechRecog()}catch(e){hardErrors++;maybeListen(Math.min(600*hardErrors,3000));return}
   recog=r;
@@ -2807,16 +2843,36 @@ function startListening(){
   var langs=recogLangs();
   r.lang=langs[Math.min(recogLangIdx,langs.length-1)];
   recogLangUsed=r.lang;
+  recogSpeechAt=0;recogResultSeen=false;
   r.onstart=function(){
     if(session!==recogSession)return;
     clearTimeout(recogStartTimer);recogStarting=false;listening=true;
     setCaption(lang==='bn'?'শুনছি… বলুন':'Listening… please speak');
     updateCallUI();
+    /* a session that hangs with no voice and no result is restarted
+       fresh in the next language instead of "listening" forever */
+    clearTimeout(recogWatchTimer);
+    recogWatchTimer=setTimeout(function(){
+      if(session!==recogSession||!listening||recogResultSeen||recogSpeechAt)return;
+      recogSession++;listening=false;recogStarting=false;
+      try{r.abort()}catch(e){}
+      noSpeechStreak++;if(noSpeechStreak>=2){noSpeechStreak=0;advanceRecogLang()}
+      maybeListen(350);
+    },8000);
   };
-  r.onspeechstart=function(){if(session===recogSession)lastHeardAt=Date.now()};
+  r.onspeechstart=function(){
+    if(session!==recogSession)return;
+    lastHeardAt=Date.now();recogSpeechAt=Date.now();
+    clearTimeout(recogSpeechTimer);
+    recogSpeechTimer=setTimeout(function(){voiceNoTranscript(session)},6500);
+  };
   r.onspeechend=function(){
-    if(session!==recogSession||!pendingInterim)return;
-    clearTimeout(interimTimer);interimTimer=setTimeout(flushInterim,550);
+    if(session!==recogSession)return;
+    if(pendingInterim){clearTimeout(interimTimer);interimTimer=setTimeout(flushInterim,550);return}
+    if(recogSpeechAt&&!recogResultSeen){
+      clearTimeout(recogSpeechTimer);
+      recogSpeechTimer=setTimeout(function(){voiceNoTranscript(session)},1800);
+    }
   };
   r.onresult=function(e){
     if(session!==recogSession)return;
@@ -2829,6 +2885,7 @@ function startListening(){
       if(e.results[i].isFinal)finalParts.push(part);else interimParts.push(part);
     }
     var interim=interimParts.join(' '),finalText=finalParts.join(' ');
+    if(interim||finalText){recogResultSeen=true;voiceNoTextCount=0;clearTimeout(recogSpeechTimer);clearTimeout(recogWatchTimer)}
     lastHeardAt=Date.now();recogErrors=0;hardErrors=0;hearFailShown=false;recogRestartDelay=350;noSpeechStreak=0;micCaptureErrors=0;silentDespiteVoice=0;
     if(interim){
       /* the customer is still speaking: write their words into the
@@ -2855,7 +2912,18 @@ function startListening(){
   r.onerror=function(e){
     if(session!==recogSession)return;
     var err=e&&e.error;
-    if(err==='not-allowed'||err==='service-not-allowed'){
+    if(err==='service-not-allowed'){
+      /* the recognition service itself is unavailable in this browser
+         (common inside Facebook/Messenger) — the microphone permission
+         is fine, so do not blame it or send the customer to settings */
+      recogWanted=false;listening=false;recogStarting=false;clearTimeout(recogStartTimer);clearTimeout(recogWatchTimer);clearTimeout(recogSpeechTimer);pendingInterim='';clearLiveVoice();releaseMicStream();updateCallUI();
+      if(!hearFailShown){hearFailShown=true;
+        addMsg(lang==='bn'
+          ?'দুঃখিত, এই ব্রাউজারে মাইকের কথা লেখা হয়ে আসছে না, তাই শুনে উত্তর দিতে পারছি না। সাইটটা Chrome ব্রাউজারে খুলে কল করুন — অথবা এখানে লিখে জিজ্ঞাসা করুন, আমি মুখে উত্তর দেবো।'
+          :'Sorry, this browser cannot turn your voice into words, so I cannot hear and reply. Please open the site in Chrome and call — or type here and I will answer out loud.','bot');}
+      return;
+    }
+    if(err==='not-allowed'){
       recogWanted=false;listening=false;recogStarting=false;clearTimeout(recogStartTimer);pendingInterim='';clearLiveVoice();
       /* on an insecure (http) page the browser cannot even ask, so this
          is not a refusal — never label it "blocked, go to settings" */
@@ -2885,7 +2953,7 @@ function startListening(){
       /* normal silence — but repeated no-speech while the customer is
          talking means this language is not hearing them on this device */
       recogRestartDelay=350;
-      if(err==='no-speech'){noSpeechStreak++;if(noSpeechStreak>=3){noSpeechStreak=0;advanceRecogLang()}
+      if(err==='no-speech'){noSpeechStreak++;if(noSpeechStreak>=2){noSpeechStreak=0;advanceRecogLang()}
         if(micIsLive()&&Date.now()-micLoudAt<9000){silentDespiteVoice++;if(silentDespiteVoice>=2){micHoldBlocked=true;releaseMicStream()}}
         else silentDespiteVoice=0;}
       return;
@@ -2919,7 +2987,7 @@ function startListening(){
   };
   r.onend=function(){
     if(session!==recogSession)return;
-    clearTimeout(recogStartTimer);recogStarting=false;listening=false;updateCallUI();
+    clearTimeout(recogStartTimer);clearTimeout(recogWatchTimer);clearTimeout(recogSpeechTimer);recogStarting=false;listening=false;updateCallUI();
     if(pendingInterim&&callActive){flushInterim();return}
     maybeListen(recogRestartDelay);
   };
@@ -2940,7 +3008,8 @@ function startListening(){
 }
 function stopListening(){
   recogSession++; /* stale events from the old session are ignored */
-  clearTimeout(recogStartTimer);clearTimeout(listenTimer);
+  clearTimeout(recogStartTimer);clearTimeout(listenTimer);clearTimeout(recogWatchTimer);clearTimeout(recogSpeechTimer);
+  micReleaseWait=false;
   if(recog){try{recog.abort()}catch(e){}recog=null}
   recogStarting=false;listening=false;
 }
@@ -2958,7 +3027,7 @@ function updateCallUI(){
   panel.classList.toggle('in-call',callActive);
   panel.classList.toggle('speaking',speaking);
   panel.classList.toggle('listening',listening);
-  panel.classList.toggle('mic-live',callActive&&micIsLive());
+  panel.classList.toggle('mic-live',callActive&&(micIsLive()||listening||recogStarting));
   var modelName=MODELS[model][lang];
   var state;
   if(!callActive)state=lang==='bn'?'অনলাইন · ভিডিও কলে কথা বলুন':'Online · tap for video call';
@@ -2973,14 +3042,14 @@ function updateCallUI(){
   var vn=$('videoName');if(vn)vn.textContent=lang==='bn'?MODELS[model].nameBn:MODELS[model].nameEn;
   var wf=$('waveform');
   if(wf){
-    wf.className='waveform'+(speaking?' wf-salesman':((listening||recogStarting)?' wf-customer':(!recogWanted&&callActive?' wf-muted':'')))+(micIsLive()?' wf-micon':'');
+    wf.className='waveform'+(speaking?' wf-salesman':((listening||recogStarting)?' wf-customer':(!recogWanted&&callActive?' wf-muted':'')))+((micIsLive()||listening||recogStarting)?' wf-micon':'');
     $('wfLabel').textContent=speaking?(lang==='bn'?MODELS[model].nameBn+' বলছেন':MODELS[model].nameEn+' speaking')
       :((listening||recogStarting)?(lang==='bn'?'আপনি বলুন':'You speak')
       :(!recogWanted&&callActive?(lang==='bn'?'মাইক বন্ধ':'Mic off'):(micIsLive()?(lang==='bn'?'মাইক চালু আছে':'Mic is on'):(lang==='bn'?'শুনছি…':'Listening…'))));
   }
   $('callMic').classList.toggle('muted',callActive&&!recogWanted&&!speaking);
-  $('callMic').classList.toggle('mic-live',callActive&&micIsLive());
-  $('callMic').setAttribute('aria-label',micIsLive()?(lang==='bn'?'মাইক্রোফোন চালু আছে':'Microphone is on'):'Microphone');
+  $('callMic').classList.toggle('mic-live',callActive&&(micIsLive()||listening||recogStarting));
+  $('callMic').setAttribute('aria-label',(micIsLive()||listening||recogStarting)?(lang==='bn'?'মাইক্রোফোন চালু আছে':'Microphone is on'):'Microphone');
   if(!callActive)setCaption('');
 }
 /* customer waveform level, driven by recognition speech events */
@@ -3025,12 +3094,12 @@ var callDeadSince=0,awaitingSince=0;
    salesman at all. Now the panel shows a permission card on first open,
    and tapping it — or the green call / mic button — calls getUserMedia
    inside the tap, which makes the browser show its Allow prompt. The
-   granted stream is NOT stopped again: it stays open for the whole
-   call, like Messenger or any calling app, so the phone keeps showing
-   its microphone indicator and the customer can see the mic is on
-   instead of permission looking switched off again. It also drives
-   the real voice-level waveform (level only — nothing is recorded or
-   sent anywhere). Mute and end-call release it. */
+   granted stream is held while the model speaks, like Messenger or
+   any calling app, so the phone keeps showing its microphone
+   indicator for the whole call; while listening it is released so
+   recognition alone owns the mic and the customer's words actually
+   come back as text (holding it then starved recognition — mic on,
+   "listening", but no reply). Mute and end-call release it. */
 var micPermState=micInsecure?'insecure':'unknown',micPermAsking=false,micPermWaiters=[],micAskFailedWhileDenied=false;
 var micStream=null,micAudioCtx=null,micAnalyser=null,micSource=null,micLevelData=null;
 var micHoldWanted=false,micHoldStarting=false,micHoldBlocked=false,micHoldTimer=null;
@@ -3090,7 +3159,7 @@ function ensureMicHeld(){
   micHoldStarting=true;
   navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
     micHoldStarting=false;
-    if(!callActive||!recogWanted||micHoldBlocked){stream.getTracks().forEach(function(t){t.stop()});return}
+    if(!callActive||!recogWanted||micHoldBlocked||listening||recogStarting||micReleaseWait){stream.getTracks().forEach(function(t){t.stop()});return}
     holdMicStream(stream);
   }).catch(function(err){
     micHoldStarting=false;
