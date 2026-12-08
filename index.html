@@ -314,6 +314,7 @@ footer a{display:block;padding:6px 0;min-height:36px}footer p{line-height:1.7}
 .call-btn svg{width:21px;height:21px}
 .mic-btn{background:var(--purple)}
 .mic-btn.muted{background:#9a8bab}
+.mic-btn.mic-live{background:#16a34a;box-shadow:0 0 0 4px rgba(34,197,94,.25)}
 .end-btn{background:#dc2626}
 .end-btn svg{transform:rotate(135deg)}
 .call-caption{display:none;font-size:12.5px;color:var(--muted);line-height:1.5;margin-top:7px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -426,6 +427,7 @@ footer a{display:block;padding:6px 0;min-height:36px}footer p{line-height:1.7}
 .wf-mic{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center;flex:none;position:relative}
 .wf-mic svg{width:16px;height:16px}
 .waveform.wf-customer .wf-mic{background:#16a34a;box-shadow:0 0 0 5px rgba(34,197,94,.3)}
+.waveform.wf-micon .wf-mic{background:#16a34a;box-shadow:0 0 0 5px rgba(34,197,94,.3)}
 .waveform.wf-muted .wf-mic{background:#dc2626}
 .waveform.wf-muted .wf-mic:after{content:"";position:absolute;width:24px;height:2.5px;background:#fff;border-radius:99px;transform:rotate(-45deg)}
 @media(max-width:640px){.chat-panel.in-call{height:min(660px,calc(100dvh - 96px))}.wf-label{font-size:11.5px}}
@@ -438,6 +440,7 @@ footer a{display:block;padding:6px 0;min-height:36px}footer p{line-height:1.7}
 .chat-mic{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--lav2);color:var(--purple);flex:none;display:grid;place-items:center}
 .chat-mic svg{width:21px;height:21px}
 .chat-panel.listening .chat-mic{background:#16a34a;color:#fff;border-color:#16a34a}
+.chat-panel.mic-live .chat-mic{background:#16a34a;color:#fff;border-color:#16a34a}
 /* three-dot menu + account */
 .dots-wrap{position:relative;flex:none}
 .dots-btn{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center;color:var(--deep)}
@@ -980,7 +983,7 @@ footer a{display:block;padding:6px 0;min-height:36px}footer p{line-height:1.7}
     <div class="mic-perm" id="micPerm" hidden>
       <span class="mic-perm-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></span>
       <b id="micPermTitle">সেলসম্যানের সাথে কথা বলতে মাইক্রোফোনের অনুমতি দিন</b>
-      <span id="micPermBody">বাটনে চাপ দিলেই ব্রাউজার নিজে অনুমতি চাইবে — Allow করুন, তাহলেই কল শুরু হবে। আলাদা করে সেটিংসে যেতে হবে না।</span>
+      <span id="micPermBody">বাটনে চাপ দিলেই ব্রাউজার নিজে অনুমতি চাইবে — Allow করুন, তাহলেই কল শুরু হবে আর কল চলাকালীন মাইক চালু থাকবে। আলাদা করে সেটিংসে যেতে হবে না।</span>
       <button class="mic-perm-btn" type="button" id="micPermBtn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
         <span id="micPermBtnText">মাইক্রোফোনের অনুমতি দিন</span>
@@ -2697,8 +2700,12 @@ function flushInterim(){
    killed and retried, and hard errors back off instead of restarting in a
    tight loop that starves the speech service. Microphone permission is
    asked for explicitly before the call (see requestMicPermission) and
-   that stream is stopped immediately, because holding one open blocks
-   recognition on Android. */
+   that stream is then held open for the whole call, like Messenger, so
+   the phone's microphone indicator stays on and the customer can see
+   the mic is live; it is released only on mute or when the call ends.
+   If recognition reports audio-capture repeatedly, or hears nothing
+   while the level meter shows the customer speaking, the held stream
+   is released and recognition carries on alone. */
 function startListening(){
   if(!callActive||!recogWanted||listening||recogStarting||speaking||awaitingReply||!SpeechRecog)return;
   var r;
@@ -2727,7 +2734,7 @@ function startListening(){
       if(e.results[i].isFinal)finalText+=e.results[i][0].transcript;
       else interim+=e.results[i][0].transcript;
     }
-    lastHeardAt=Date.now();recogErrors=0;hardErrors=0;hearFailShown=false;recogRestartDelay=350;noSpeechStreak=0;
+    lastHeardAt=Date.now();recogErrors=0;hardErrors=0;hearFailShown=false;recogRestartDelay=350;noSpeechStreak=0;micCaptureErrors=0;silentDespiteVoice=0;
     if(interim&&!finalText){
       /* Android often shows interim words but never sends a final result.
          If nothing more arrives shortly, treat what was heard as the question. */
@@ -2778,8 +2785,14 @@ function startListening(){
       /* normal silence — but repeated no-speech while the customer is
          talking means this language is not hearing them on this device */
       recogRestartDelay=350;
-      if(err==='no-speech'){noSpeechStreak++;if(noSpeechStreak>=3){noSpeechStreak=0;advanceRecogLang()}}
+      if(err==='no-speech'){noSpeechStreak++;if(noSpeechStreak>=3){noSpeechStreak=0;advanceRecogLang()}
+        if(micIsLive()&&Date.now()-micLoudAt<9000){silentDespiteVoice++;if(silentDespiteVoice>=2){micHoldBlocked=true;releaseMicStream()}}
+        else silentDespiteVoice=0;}
       return;
+    }
+    if(err==='audio-capture'&&micIsLive()){
+      micCaptureErrors++;
+      if(micCaptureErrors>=2){micHoldBlocked=true;releaseMicStream()}
     }
     /* network / audio-capture / anything else: back off, try the next
        recognition language, and tell the customer instead of failing silently */
@@ -2845,6 +2858,7 @@ function updateCallUI(){
   panel.classList.toggle('in-call',callActive);
   panel.classList.toggle('speaking',speaking);
   panel.classList.toggle('listening',listening);
+  panel.classList.toggle('mic-live',callActive&&micIsLive());
   var modelName=MODELS[model][lang];
   var state;
   if(!callActive)state=lang==='bn'?'অনলাইন · ভিডিও কলে কথা বলুন':'Online · tap for video call';
@@ -2859,18 +2873,29 @@ function updateCallUI(){
   var vn=$('videoName');if(vn)vn.textContent=lang==='bn'?MODELS[model].nameBn:MODELS[model].nameEn;
   var wf=$('waveform');
   if(wf){
-    wf.className='waveform'+(speaking?' wf-salesman':((listening||recogStarting)?' wf-customer':(!recogWanted&&callActive?' wf-muted':'')));
+    wf.className='waveform'+(speaking?' wf-salesman':((listening||recogStarting)?' wf-customer':(!recogWanted&&callActive?' wf-muted':'')))+(micIsLive()?' wf-micon':'');
     $('wfLabel').textContent=speaking?(lang==='bn'?MODELS[model].nameBn+' বলছেন':MODELS[model].nameEn+' speaking')
       :((listening||recogStarting)?(lang==='bn'?'আপনি বলুন':'You speak')
-      :(!recogWanted&&callActive?(lang==='bn'?'মাইক বন্ধ':'Mic off'):(lang==='bn'?'শুনছি…':'Listening…')));
+      :(!recogWanted&&callActive?(lang==='bn'?'মাইক বন্ধ':'Mic off'):(micIsLive()?(lang==='bn'?'মাইক চালু আছে':'Mic is on'):(lang==='bn'?'শুনছি…':'Listening…'))));
   }
   $('callMic').classList.toggle('muted',callActive&&!recogWanted&&!speaking);
+  $('callMic').classList.toggle('mic-live',callActive&&micIsLive());
+  $('callMic').setAttribute('aria-label',micIsLive()?(lang==='bn'?'মাইক্রোফোন চালু আছে':'Microphone is on'):'Microphone');
   if(!callActive)$('callCaption').textContent='';
 }
 /* customer waveform level, driven by recognition speech events */
-var micLevel=0;
+var micLevel=0,micLoudAt=0;
 
 function readMicLevel(){
+  if(micAnalyser&&micLevelData){
+    try{micAnalyser.getByteTimeDomainData(micLevelData)}catch(e){}
+    var sum=0;
+    for(var i=0;i<micLevelData.length;i++){var d=(micLevelData[i]-128)/128;sum+=d*d}
+    var rms=Math.sqrt(sum/micLevelData.length);
+    if(listening&&rms>0.045)micLoudAt=Date.now();
+    micLevel+=(Math.min(1,rms*3.6)-micLevel)*.45;
+    return;
+  }
   var recent=Date.now()-lastHeardAt<1000;
   var target=listening?(recent?0.85:0.38+Math.abs(Math.sin(wfPhase*.8))*.3):0;
   micLevel+=(target-micLevel)*.35;
@@ -2900,10 +2925,79 @@ var callDeadSince=0,awaitingSince=0;
    salesman at all. Now the panel shows a permission card on first open,
    and tapping it — or the green call / mic button — calls getUserMedia
    inside the tap, which makes the browser show its Allow prompt. The
-   stream is stopped the moment permission is granted, before any
-   recognition starts, so it never blocks listening on Android. */
+   granted stream is NOT stopped again: it stays open for the whole
+   call, like Messenger or any calling app, so the phone keeps showing
+   its microphone indicator and the customer can see the mic is on
+   instead of permission looking switched off again. It also drives
+   the real voice-level waveform (level only — nothing is recorded or
+   sent anywhere). Mute and end-call release it. */
 var micPermState=micInsecure?'insecure':'unknown',micPermAsking=false,micPermWaiters=[],micAskFailedWhileDenied=false;
+var micStream=null,micAudioCtx=null,micAnalyser=null,micSource=null,micLevelData=null;
+var micHoldWanted=false,micHoldStarting=false,micHoldBlocked=false,micHoldTimer=null;
+var micCaptureErrors=0,silentDespiteVoice=0;
 function micPermSupported(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)}
+function micIsLive(){
+  if(!micStream)return false;
+  var tracks=micStream.getAudioTracks();
+  for(var i=0;i<tracks.length;i++)if(tracks[i].readyState==='live'&&tracks[i].enabled)return true;
+  return false;
+}
+function holdMicStream(stream){
+  if(micStream&&micStream!==stream)micStream.getTracks().forEach(function(t){t.stop()});
+  micStream=stream;micHoldWanted=true;
+  stream.getAudioTracks().forEach(function(track){
+    track.onended=function(){
+      if(micStream!==stream)return;
+      micStream=null;micAnalyser=null;micSource=null;micLevelData=null;updateCallUI();
+    };
+  });
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(AC){
+      if(!micAudioCtx||micAudioCtx.state==='closed')micAudioCtx=new AC();
+      if(micSource)try{micSource.disconnect()}catch(e){}
+      micSource=micAudioCtx.createMediaStreamSource(stream);
+      micAnalyser=micAudioCtx.createAnalyser();micAnalyser.fftSize=512;
+      micLevelData=new Uint8Array(micAnalyser.fftSize);
+      micSource.connect(micAnalyser);
+      if(micAudioCtx.state==='suspended'&&micAudioCtx.resume)micAudioCtx.resume().catch(function(){});
+    }
+  }catch(e){micAnalyser=null;micSource=null;micLevelData=null}
+  clearTimeout(micHoldTimer);
+  if(!callActive){
+    /* permission was just granted and the call is about to begin; if it
+       somehow never does, do not leave the microphone open */
+    micHoldTimer=setTimeout(function(){if(!callActive)releaseMicStream()},6000);
+  }
+  updateCallUI();
+}
+function releaseMicStream(){
+  micHoldWanted=false;clearTimeout(micHoldTimer);
+  if(micSource)try{micSource.disconnect()}catch(e){}
+  micSource=null;micAnalyser=null;micLevelData=null;
+  if(micStream){micStream.getTracks().forEach(function(t){t.onended=null;t.stop()});micStream=null}
+  if(micAudioCtx&&micAudioCtx.state==='running'&&micAudioCtx.suspend)micAudioCtx.suspend().catch(function(){});
+  updateCallUI();
+}
+/* Permission already granted (returning customer, unmute): open the
+   stream again without a prompt and keep it for the call. */
+function ensureMicHeld(){
+  if(micIsLive()){
+    if(micAudioCtx&&micAudioCtx.state==='suspended'&&micAudioCtx.resume)micAudioCtx.resume().catch(function(){});
+    return;
+  }
+  if(!callActive||!recogWanted||micHoldBlocked||micHoldStarting||micInsecure||!micPermSupported()||micPermState!=='granted')return;
+  micHoldStarting=true;
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    micHoldStarting=false;
+    if(!callActive||!recogWanted||micHoldBlocked){stream.getTracks().forEach(function(t){t.stop()});return}
+    holdMicStream(stream);
+  }).catch(function(err){
+    micHoldStarting=false;
+    if(err&&(err.name==='NotAllowedError'||err.name==='SecurityError')){micPermState='denied';refreshMicPermCard()}
+    updateCallUI();
+  });
+}
 function httpsTarget(){
   return window.__rivaHttpsTarget||('https://'+location.host+location.pathname+location.search+location.hash);
 }
@@ -2935,15 +3029,15 @@ function refreshMicPermCard(){
     :'Allow microphone to talk to the salesman';
   $('micPermBody').textContent=micInsecure
     ?(lang==='bn'
-      ?'বাটনে চাপ দিলে নিরাপদ পেজ খুলবে আর ব্রাউজার নিজেই অনুমতি চাইবে — Allow করুন, তাহলেই কল শুরু হবে। আলাদা করে সেটিংসে যেতে হবে না।'
-      :'Tap the button and the secure page will open and the browser itself will ask — choose Allow and the call will start. No need to go to settings.')
+      ?'বাটনে চাপ দিলে নিরাপদ পেজ খুলবে আর ব্রাউজার নিজেই অনুমতি চাইবে — Allow করুন, তাহলেই কল শুরু হবে আর কল চলাকালীন মাইক চালু থাকবে। আলাদা করে সেটিংসে যেতে হবে না।'
+      :'Tap the button and the secure page will open and the browser itself will ask — choose Allow and the call will start, with the microphone staying on during the call. No need to go to settings.')
     :(micPermState==='denied'&&micAskFailedWhileDenied
       ?(lang==='bn'
         ?'ব্রাউজার অনুমতির প্রম্পট দেখাচ্ছে না। অ্যাড্রেস বারের আইকনে চাপ দিয়ে Microphone → Allow করুন, তারপর নিচের বাটনে চাপ দিন।'
         :'The browser is not showing the permission prompt. Tap the icon in the address bar, set Microphone to Allow, then tap the button below.')
       :(lang==='bn'
-        ?'বাটনে চাপ দিলেই ব্রাউজার নিজে অনুমতি চাইবে — Allow করুন, তাহলেই কল শুরু হবে। আলাদা করে সেটিংসে যেতে হবে না।'
-        :'Tap the button and the browser itself will ask — choose Allow and the call will start. No need to go to settings.'));
+        ?'বাটনে চাপ দিলেই ব্রাউজার নিজে অনুমতি চাইবে — Allow করুন, তাহলেই কল শুরু হবে আর কল চলাকালীন মাইক চালু থাকবে। আলাদা করে সেটিংসে যেতে হবে না।'
+        :'Tap the button and the browser itself will ask — choose Allow and the call will start, with the microphone staying on during the call. No need to go to settings.'));
   $('micPermBtnText').textContent=micPermAsking
     ?(lang==='bn'?'অনুমতি চাওয়া হচ্ছে…':'Asking for permission…')
     :(lang==='bn'?'মাইক্রোফোনের অনুমতি দিন':'Allow microphone');
@@ -2964,7 +3058,7 @@ function checkMicPermission(){
           if(st.state!=='denied')micAskFailedWhileDenied=false;
           refreshMicPermCard();
           if(st.state==='granted'&&callActive&&!recogWanted){
-            recogWanted=true;micErrorShown=false;updateCallUI();maybeListen(250);
+            recogWanted=true;micErrorShown=false;ensureMicHeld();updateCallUI();maybeListen(250);
           }
         };
       }).catch(function(){refreshMicPermCard()});
@@ -2981,7 +3075,7 @@ function requestMicPermission(after){
   /* called synchronously inside the customer's tap, so the browser
      shows its own Allow prompt, like an app asking the first time */
   navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
-    stream.getTracks().forEach(function(track){track.stop()});
+    micHoldBlocked=false;micCaptureErrors=0;silentDespiteVoice=0;holdMicStream(stream);
     micPermState='granted';micPermAsking=false;micAskFailedWhileDenied=false;refreshMicPermCard();
     var waiters=micPermWaiters;micPermWaiters=[];
     waiters.forEach(function(cb){cb(true,null)});
@@ -3029,6 +3123,7 @@ function beginCall(){
   if(callActive)return;
   openChat();
   callActive=true;recogWanted=!!SpeechRecog;awaitingReply=false;pendingInterim='';firstGoodRecogLang();recogErrors=0;hardErrors=0;hearFailShown=false;recogRestartDelay=350;micErrorShown=false;lastVoiceText='';noSpeechStreak=0;callDeadSince=0;awaitingSince=0;
+  micHoldBlocked=false;micCaptureErrors=0;silentDespiteVoice=0;clearTimeout(micHoldTimer);ensureMicHeld();
   if(speaking||speakQueue.length)stopSpeaking();
   stopListening();
   callStartedAt=Date.now();$('callTimer').textContent='00:00';var vt=$('videoTimer');if(vt)vt.textContent='00:00';
@@ -3069,7 +3164,7 @@ function endCall(silent){
   if(!callActive)return;
   callActive=false;recogWanted=false;awaitingReply=false;pendingInterim='';clearTimeout(interimTimer);interimTimer=null;
   clearInterval(callTimerInt);clearTimeout(listenTimer);
-  stopListening();stopSpeaking();stopWaveform();
+  stopListening();stopSpeaking();stopWaveform();releaseMicStream();
   setLids(0);blinkStartAt=-1;mouthAlpha=0;drawMouth(lipCur);
   $('callTimer').textContent='00:00';
   updateCallUI();
@@ -3080,17 +3175,17 @@ function endCall(silent){
 function toggleMic(){
   if(micInsecure){refreshMicPermCard();goSecureForMic();return}
   if(!callActive){startCall();return}
-  if(speaking){stopSpeaking();recogWanted=true;updateCallUI();maybeListen();return}
-  if(listening||(recogWanted&&hardErrors===0&&!hearFailShown)){recogWanted=false;stopListening();updateCallUI();return}
+  if(speaking){stopSpeaking();recogWanted=true;ensureMicHeld();updateCallUI();maybeListen();return}
+  if(listening||(recogWanted&&hardErrors===0&&!hearFailShown)){recogWanted=false;stopListening();releaseMicStream();updateCallUI();return}
   /* mic was off or permission was refused: ask again inside this tap */
   if(SpeechRecog&&micPermSupported()&&micPermState!=='granted'){
     requestMicPermission(function(granted){
       if(!granted){refreshMicPermCard();updateCallUI();return}
-      recogWanted=true;hardErrors=0;hearFailShown=false;micErrorShown=false;stopListening();updateCallUI();maybeListen(350);
+      recogWanted=true;hardErrors=0;hearFailShown=false;micErrorShown=false;stopListening();ensureMicHeld();updateCallUI();maybeListen(350);
     });
     return;
   }
-  recogWanted=true;hardErrors=0;hearFailShown=false;stopListening();updateCallUI();maybeListen(100);
+  recogWanted=true;hardErrors=0;hearFailShown=false;stopListening();ensureMicHeld();updateCallUI();maybeListen(100);
 }
 if(window.speechSynthesis&&speechSynthesis.addEventListener){
   speechSynthesis.addEventListener('voiceschanged',refreshVoices);refreshVoices();
@@ -3145,7 +3240,7 @@ function openChat(){
   renderChips();updateCallUI();
 }
 function closeChat(){
-  if(callActive)endCall(true);
+  if(callActive)endCall(true);else releaseMicStream();
   $('chatPanel').classList.remove('open');
   setModel('female');
 }
@@ -3168,13 +3263,13 @@ $('micPermBtn').onclick=function(){
     requestMicPermission(function(granted){
       if(!granted){refreshMicPermCard();updateCallUI();return}
       if(speaking)stopSpeaking();
-      recogWanted=true;hardErrors=0;hearFailShown=false;micErrorShown=false;stopListening();updateCallUI();maybeListen(350);
+      recogWanted=true;hardErrors=0;hearFailShown=false;micErrorShown=false;stopListening();ensureMicHeld();updateCallUI();maybeListen(350);
     });
   }else toggleMic();
 };
 $('callEnd').onclick=function(){endCall(false)};
 $('callMic').onclick=toggleMic;
-var videoStageEl=$('videoStage');if(videoStageEl)videoStageEl.onclick=function(){if(callActive&&speaking){stopSpeaking();recogWanted=true;updateCallUI();maybeListen()}};
+var videoStageEl=$('videoStage');if(videoStageEl)videoStageEl.onclick=function(){if(callActive&&speaking){stopSpeaking();recogWanted=true;ensureMicHeld();updateCallUI();maybeListen()}};
 $('chatMic').onclick=toggleMic;
 Array.prototype.forEach.call(document.querySelectorAll('[data-model]'),function(b){
   b.onclick=function(){
