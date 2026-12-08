@@ -1342,6 +1342,19 @@ $('trackForm').addEventListener('submit',function(e){
 });
 /* ---- AI salesman chat: understands the question, answers in context, never repeats itself ---- */
 var chatOpened=false;
+/* Once the customer cuts the salesman popup, it must not keep coming
+   back by itself — after that it only opens when the customer taps
+   the AI salesman button (or the call menu item) themselves. The
+   choice is remembered on this device, so reloading the page or
+   coming back later does not pop it up again. */
+var salesmanDismissed=false;
+try{salesmanDismissed=window.localStorage.getItem('riva-salesman-dismissed')==='1'}catch(e){}
+var salesmanAutoTimer=null;
+function rememberSalesmanDismissed(){
+  salesmanDismissed=true;
+  if(salesmanAutoTimer){clearTimeout(salesmanAutoTimer);salesmanAutoTimer=null}
+  try{window.localStorage.setItem('riva-salesman-dismissed','1')}catch(e){}
+}
 var PRODUCT_KEYS={
  1:['থ্রি-পিস','থ্রি পিস','three-piece','three piece','3 piece','3piece','3pis','threepiece','এমব্রয়ডারি','embroidery','কামিজ','kameez'],
  2:['শাড়ি','saree','sari','সিল্ক','silk','শাড়ি'],
@@ -3317,6 +3330,9 @@ function sendChat(text,source){
   },callActive?120:380);
 }
 function openChat(){
+  /* opening it by hand cancels the pending auto-popup, so it can
+     never pop back up right after the customer closes it */
+  if(salesmanAutoTimer){clearTimeout(salesmanAutoTimer);salesmanAutoTimer=null}
   if(!$('chatPanel').classList.contains('open'))setModel('female');
   $('chatPanel').classList.add('open');
   checkMicPermission(); /* first open: show the permission card if mic is not granted yet */
@@ -3330,12 +3346,16 @@ function openChat(){
   }
   renderChips();updateCallUI();
 }
-function closeChat(){
+function closeChat(dismissedByCustomer){
+  /* only a close the customer asked for (the ×, the salesman button,
+     Escape) counts as cutting the popup; closing it to go to
+     checkout does not */
+  if(dismissedByCustomer&&$('chatPanel').classList.contains('open'))rememberSalesmanDismissed();
   if(callActive)endCall(true);else releaseMicStream();
   $('chatPanel').classList.remove('open');
   setModel('female');
 }
-$('chatFab').onclick=function(){$('chatPanel').classList.contains('open')?closeChat():openChat()};
+$('chatFab').onclick=function(){$('chatPanel').classList.contains('open')?closeChat(true):openChat()};
 $('chatDots').onclick=function(e){
   e.stopPropagation();
   var m=$('chatDotsMenu'),open=m.classList.toggle('open');
@@ -3345,7 +3365,7 @@ document.addEventListener('click',function(e){
   var m=$('chatDotsMenu');
   if(m&&m.classList.contains('open')&&!e.target.closest('.chat-dots-wrap')){m.classList.remove('open');$('chatDots').setAttribute('aria-expanded','false')}
 });
-$('chatClose').onclick=closeChat;
+$('chatClose').onclick=function(){closeChat(true)};
 $('callStart').onclick=startCall;
 $('micPermBtn').onclick=function(){
   if(micInsecure){refreshMicPermCard();goSecureForMic();return}
@@ -3386,11 +3406,16 @@ $('chatMsgs').addEventListener('click',function(e){
   if(buy){addCart(+buy.getAttribute('data-chat-buy'),'M',1);closeChat();openCheckout()}
   if(view){showProductOnPage(+view.getAttribute('data-chat-view'))}
 });
-document.addEventListener('keydown',function(e){if(e.key==='Escape')closeChat()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeChat(true)});
 /* salesman popup opens by itself when the page loads, with the
-   microphone permission card on top until permission is granted */
+   microphone permission card on top until permission is granted —
+   but only until the customer cuts it once; after that it stays
+   away until the customer opens it themselves */
 checkMicPermission();
-setTimeout(openChat,700);
+if(!salesmanDismissed)salesmanAutoTimer=setTimeout(function(){
+  salesmanAutoTimer=null;
+  if(!salesmanDismissed)openChat();
+},700);
 $('copyOrder').onclick=function(){
   var items=cartList();
   if(!items.length){toast(lang==='bn'?'আগে কার্টে আইটেম যোগ করুন':'Add an item to your cart first');return}
