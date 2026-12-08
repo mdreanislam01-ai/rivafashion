@@ -3101,23 +3101,55 @@ function ensureMicHeld(){
 function httpsTarget(){
   return window.__rivaHttpsTarget||('https://'+location.host+location.pathname+location.search+location.hash);
 }
+/* The custom domain's https certificate is not ready yet, so checking
+   https://rivafashion.2bd.net fails and the permission button used to
+   dead-end on the insecure page — tapping it appeared to do nothing
+   and the microphone could never turn on. The same shop is already
+   live on a secure address, so fall back to that: there the browser
+   shows its Allow prompt by itself. Once the custom domain's https
+   works, the check below succeeds first and this fallback is unused. */
+function httpsFallback(){
+  var h=location.hostname;
+  if(h!=='rivafashion.2bd.net'&&h!=='www.rivafashion.2bd.net')return null;
+  return 'https://mdreanislam01-ai.github.io/rivafashion/'+location.search+location.hash;
+}
+function withMicParam(url){
+  var parts=url.split('#'),base=parts[0],hash=parts.length>1?'#'+parts.slice(1).join('#'):'';
+  return base+(base.indexOf('?')>=0?'&':'?')+'mic=1'+hash;
+}
+var micSecureGoing=false;
 /* On an insecure page no prompt can ever appear, so the permission
-   button takes the customer to the secure page of the same address,
-   where tapping call makes the browser ask by itself — exactly like
-   an app asking the first time. No trip to settings. The secure
-   address is checked first so a not-yet-ready certificate cannot
-   strand them on an error page. */
+   button takes the customer to a secure page of the same shop, where
+   the browser asks by itself — exactly like an app asking the first
+   time. No trip to settings. The secure address of this domain is
+   checked first (briefly, so a slow network cannot hang the tap);
+   if it does not answer, the known secure address is used instead
+   of leaving the customer stuck with no way to turn the mic on. */
 function goSecureForMic(){
-  var target=httpsTarget();
-  var go=function(){location.assign(target)};
-  if(window.fetch){
-    fetch(target,{mode:'no-cors',cache:'no-store'}).then(go).catch(function(){
-      refreshMicPermCard();
-      addMsg(lang==='bn'
-        ?'দুঃখিত, নিরাপদ পেজটা এখনো তৈরি হয়নি, তাই ব্রাউজার মাইক্রোফোনের অনুমতি চাইতে পারছে না। একটু পরে আবার চেষ্টা করুন — ততক্ষণ এখানে লিখে জিজ্ঞাসা করুন, আমি মুখে উত্তর দেবো।'
-        :'Sorry, the secure page is not ready yet, so the browser cannot ask for microphone permission. Please try again a little later — meanwhile type here and I will answer out loud.','bot');
-    });
-  }else go();
+  if(micSecureGoing)return;
+  micSecureGoing=true;
+  micPermAsking=true;refreshMicPermCard(); /* the tap visibly does something */
+  var target=withMicParam(httpsTarget());
+  var fallback=httpsFallback();
+  var go=function(url){location.assign(url)};
+  var giveUp=function(){
+    micSecureGoing=false;micPermAsking=false;refreshMicPermCard();
+    addMsg(lang==='bn'
+      ?'দুঃখিত, নিরাপদ পেজটা এখনো তৈরি হয়নি, তাই ব্রাউজার মাইক্রোফোনের অনুমতি চাইতে পারছে না। একটু পরে আবার চেষ্টা করুন — ততক্ষণ এখানে লিখে জিজ্ঞাসা করুন, আমি মুখে উত্তর দেবো।'
+      :'Sorry, the secure page is not ready yet, so the browser cannot ask for microphone permission. Please try again a little later — meanwhile type here and I will answer out loud.','bot');
+  };
+  if(!window.fetch){go(fallback?withMicParam(fallback):target);return}
+  var settled=false;
+  var timer=setTimeout(function(){
+    if(settled)return;settled=true;
+    if(fallback)go(withMicParam(fallback));else giveUp();
+  },3500);
+  fetch(target,{mode:'no-cors',cache:'no-store'}).then(function(){
+    if(settled)return;settled=true;clearTimeout(timer);go(target);
+  }).catch(function(){
+    if(settled)return;settled=true;clearTimeout(timer);
+    if(fallback)go(withMicParam(fallback));else giveUp();
+  });
 }
 function refreshMicPermCard(){
   var card=$('micPerm');if(!card)return;
@@ -3416,6 +3448,30 @@ if(!salesmanDismissed)salesmanAutoTimer=setTimeout(function(){
   salesmanAutoTimer=null;
   if(!salesmanDismissed)openChat();
 },700);
+/* Arrived here from the insecure page by tapping the microphone /
+   call button (mic=1): that tap was the customer's ask, so open the
+   salesman and let the browser show its Allow prompt straight away,
+   like an app asking the first time — no second hunt for the button.
+   If the browser will not prompt without a fresh tap, the permission
+   card is already on screen for one tap. The flag is removed from
+   the address so a reload never asks again by itself. */
+(function(){
+  try{
+    var q=new URLSearchParams(location.search);
+    if(q.get('mic')!=='1')return;
+    q.delete('mic');
+    var qs=q.toString();
+    if(window.history&&history.replaceState)history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+location.hash);
+    if(micInsecure)return;
+    openChat();
+    if(SpeechRecog&&micPermSupported()){
+      requestMicPermission(function(granted){
+        if(granted)beginCall();
+        else{refreshMicPermCard();updateCallUI()}
+      });
+    }
+  }catch(e){}
+})();
 $('copyOrder').onclick=function(){
   var items=cartList();
   if(!items.length){toast(lang==='bn'?'আগে কার্টে আইটেম যোগ করুন':'Add an item to your cart first');return}
