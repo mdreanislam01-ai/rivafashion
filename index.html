@@ -4648,5 +4648,98 @@ h2 .script{background:linear-gradient(92deg,#7c2d8e,#e2548a 55%,#c9973f);-webkit
  stage.addEventListener('pointerup',endDrag);stage.addEventListener('pointercancel',endDrag);
 })();
 </script>
+
+<style id="hanger-v30-css">
+/* Riva v30: press-hold rotate on card, click details below (original) */
+.hanger-item{touch-action:pan-y}
+.hanger-card{position:relative;transform-style:preserve-3d;will-change:transform}
+.hanger-card img{pointer-events:none;-webkit-user-drag:none}
+.hanger-angle{position:absolute;left:8px;bottom:38px;background:rgba(46,10,62,.85);color:#fff;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
+.hanger-item.rotating .hanger-angle{opacity:1}
+.prod-detail{display:none;margin:14px auto 8px;max-width:560px;background:linear-gradient(180deg,#fff,#fdf6ff);border:1px solid var(--line,#ead9f2);border-radius:24px;padding:18px;box-shadow:0 18px 40px rgba(46,10,62,.16);text-align:left}
+.prod-detail.open{display:block;animation:pdIn .35s ease}
+@keyframes pdIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.prod-detail h3{margin:0 0 4px;font-size:21px}
+.prod-detail .pd-price{font-size:24px;font-weight:900;color:#c22a6d}
+.prod-detail .pd-price s{color:#7d6b88;font-size:16px;margin-left:8px}
+.prod-detail p{color:#7d6b88;line-height:1.7;margin:6px 0 14px}
+.prod-detail .pd-row{display:flex;gap:10px;flex-wrap:wrap}
+.prod-detail button{border:0;border-radius:99px;padding:13px 20px;font-size:16px;font-weight:800;cursor:pointer}
+.pd-add{flex:1;color:#fff;background:linear-gradient(90deg,#7c2d8e,#e2548a)}
+.pd-back{background:#f3e4f7;color:#2a1233}
+@media(min-width:900px){
+ .hanger-item{flex-basis:232px}
+ .hanger-card img{height:300px}
+ .hanger-scroll{padding:0 calc(50% - 116px) 18px}
+ .prod-detail{max-width:680px;padding:24px}
+}
+</style>
+<script>
+/* Riva v30 interaction (original) */
+(function(){
+ if(typeof PRODUCTS==='undefined')return;
+ var wrap=document.querySelector('.hanger-wrap');if(!wrap)return;
+ var bn=function(){return (typeof lang!=='undefined'?lang:'bn')!=='en';};
+ var hint=wrap.querySelector('.hanger-hint');
+ if(hint)hint.textContent='👆 চেপে ধরে ডানে-বামে সরালে ঘুরবে · ক্লিক করলে নিচে দাম ও ডিটেইলস';
+ var panel=document.createElement('div');panel.className='prod-detail';panel.id='prodDetail';
+ panel.innerHTML='<h3 id="pdName"></h3><div class="pd-price" id="pdPrice"></div><p id="pdDesc"></p><div class="pd-row"><button class="pd-back" id="pdBack">← ফিরে যান</button><button class="pd-add" id="pdAdd">🛍️ কার্টে যোগ করুন</button></div>';
+ wrap.parentNode.insertBefore(panel,wrap.nextSibling);
+ var cur=null;
+ function openDetail(p){
+  cur=p;
+  panel.querySelector('#pdName').textContent=bn()?p.bn:p.en;
+  panel.querySelector('#pdPrice').innerHTML=(typeof money==='function'?money(p.price):'৳'+p.price)+(p.old?'<s>'+(typeof money==='function'?money(p.old):'৳'+p.old)+'</s>':'');
+  panel.querySelector('#pdDesc').textContent=bn()?p.dbn:p.den;
+  panel.classList.add('open');
+  setTimeout(function(){panel.scrollIntoView({behavior:'smooth',block:'nearest'});},60);
+ }
+ function closeDetail(){panel.classList.remove('open');cur=null;wrap.scrollIntoView({behavior:'smooth',block:'nearest'});}
+ panel.querySelector('#pdBack').addEventListener('click',closeDetail);
+ panel.querySelector('#pdAdd').addEventListener('click',function(){if(cur&&typeof addCart==='function'){addCart(cur.id,'M',1);if(typeof openCart==='function')openCart();}});
+ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&panel.classList.contains('open'))closeDetail();});
+ var labels=['সামনে','ডান পাশ','পিছন','বাম পাশ'];
+ wrap.querySelectorAll('.hanger-item').forEach(function(item,i){
+  var p=PRODUCTS[i];if(!p)return;
+  var card=item.querySelector('.hanger-card'),img=card.querySelector('img');
+  var tag=document.createElement('span');tag.className='hanger-angle';tag.textContent='সামনে';card.appendChild(tag);
+  var ang=0,startX=0,startAng=0,startT=0,dragging=false,moved=false,pid=null;
+  function paint(){
+   var norm=((ang%360)+360)%360;
+   var idx=Math.round(norm/90)%4;
+   tag.textContent=labels[idx];
+   var back=norm>90&&norm<270;
+   img.style.transform=back?'scaleX(-1)':'';
+   img.style.filter=(idx===1||idx===3)?'brightness(.93)':'';
+   card.style.transform='rotateY('+ang+'deg)';
+  }
+  item.addEventListener('pointerdown',function(e){
+   pid=e.pointerId;startX=e.clientX;startAng=ang;startT=Date.now();dragging=true;moved=false;
+   card.style.transition='none';
+   try{item.setPointerCapture(pid);}catch(_){}
+  });
+  item.addEventListener('pointermove',function(e){
+   if(!dragging||e.pointerId!==pid)return;
+   var dx=e.clientX-startX;
+   if(Math.abs(dx)>7)moved=true;
+   if(moved){item.classList.add('rotating');ang=startAng+dx*0.7;paint();e.preventDefault();}
+  });
+  function end(e){
+   if(!dragging||e.pointerId!==pid)return;dragging=false;
+   if(moved){
+    card.style.transition='transform .45s cubic-bezier(.2,.8,.2,1)';
+    ang=Math.round(ang/90)*90;paint();
+    setTimeout(function(){item.classList.remove('rotating');},900);
+   }else if(Date.now()-startT<600){
+    openDetail(p);
+   }
+  }
+  item.addEventListener('pointerup',end);
+  item.addEventListener('pointercancel',function(e){dragging=false;});
+  item.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();},true);
+  item.addEventListener('contextmenu',function(e){e.preventDefault();});
+ });
+})();
+</script>
 </body>
 </html>
