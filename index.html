@@ -4522,5 +4522,131 @@ h2 .script{background:linear-gradient(92deg,#7c2d8e,#e2548a 55%,#c9973f);-webkit
  }
 })();
 </script>
+<style id="hanger-3d-css">
+/* Riva v29: hanger rail coverflow + 3D-type viewer (original code).
+   One photo per product: angles are a CSS 3D illusion from that same photo
+   (front / side squash / mirrored back), no fake extra photos. */
+.hero-prod-marquee{display:none!important}
+.hanger-wrap{margin:22px -6px 6px;position:relative}
+.hanger-rail{height:10px;border-radius:99px;margin:0 14px;background:linear-gradient(180deg,#e8c98a,#b98a3e 55%,#8a6425);box-shadow:0 3px 8px rgba(90,60,10,.35);position:relative;z-index:2}
+.hanger-rail:before,.hanger-rail:after{content:"";position:absolute;top:-4px;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9b8,#b98a3e)}
+.hanger-rail:before{left:-4px}.hanger-rail:after{right:-4px}
+.hanger-scroll{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 calc(50% - 78px) 14px;scrollbar-width:none;-webkit-overflow-scrolling:touch;perspective:900px}
+.hanger-scroll::-webkit-scrollbar{display:none}
+.hanger-item{flex:0 0 156px;scroll-snap-align:center;background:none;border:0;padding:0;cursor:pointer;transform-style:preserve-3d;will-change:transform}
+.hanger-hook{width:34px;height:30px;margin:-2px auto 0;position:relative;z-index:1}
+.hanger-hook svg{width:100%;height:100%;overflow:visible}
+.hanger-card{background:#fff;border:1px solid var(--line,#ead9f2);border-radius:18px 18px 22px 22px;overflow:hidden;box-shadow:0 14px 28px rgba(46,10,62,.16)}
+.hanger-card img{width:100%;height:196px;object-fit:cover;display:block}
+.hanger-name{padding:8px 10px 10px;font-weight:700;font-size:13.5px;color:var(--ink,#2a1233);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.hanger-hint{text-align:center;color:var(--muted,#7d6b88);font-size:13px;margin-top:2px}
+.viewer{position:fixed;inset:0;z-index:200;background:rgba(30,5,42,.72);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:16px}
+.viewer.open{display:flex}
+.viewer-box{background:linear-gradient(180deg,#fff,#fdf6ff);border-radius:26px;max-width:420px;width:100%;max-height:92dvh;overflow:auto;padding:18px 18px 20px;position:relative;box-shadow:0 30px 70px rgba(0,0,0,.4)}
+.viewer-close{position:absolute;top:10px;right:10px;width:38px;height:38px;border-radius:50%;border:0;background:#f3e4f7;font-size:18px;cursor:pointer;z-index:3}
+.stage{perspective:1100px;height:340px;display:flex;align-items:center;justify-content:center;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+.stage:active{cursor:grabbing}
+.cube{width:210px;height:300px;position:relative;transform-style:preserve-3d}
+.face{position:absolute;inset:0;border-radius:20px;overflow:hidden;background:#fff;backface-visibility:hidden;box-shadow:0 18px 36px rgba(46,10,62,.25)}
+.face img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.face .tag{position:absolute;left:10px;bottom:10px;background:rgba(46,10,62,.82);color:#fff;padding:4px 12px;border-radius:99px;font-size:13px;font-weight:700}
+.face.side img{transform:scaleX(.62);filter:brightness(.92)}
+.face.back img{transform:scaleX(-1);filter:brightness(.96)}
+.angle-dots{display:flex;gap:8px;justify-content:center;margin:6px 0 2px}
+.angle-dots button{border:1px solid var(--line,#ead9f2);background:#fff;border-radius:99px;padding:6px 14px;font-weight:700;cursor:pointer;color:var(--ink,#2a1233)}
+.angle-dots button.on{background:linear-gradient(90deg,#7c2d8e,#e2548a);color:#fff;border-color:transparent}
+.viewer h3{margin:10px 0 4px;font-size:21px;color:var(--ink,#2a1233)}
+.viewer .vprice{font-size:24px;font-weight:900;color:#c22a6d}
+.viewer .vprice s{color:var(--muted,#7d6b88);font-size:16px;font-weight:600;margin-left:8px}
+.viewer .vdesc{color:var(--muted,#7d6b88);line-height:1.7;margin:6px 0 14px}
+.viewer .vadd{width:100%;border:0;border-radius:99px;padding:15px;font-size:17px;font-weight:800;color:#fff;background:linear-gradient(90deg,#7c2d8e,#e2548a);cursor:pointer}
+.drag-hint{text-align:center;color:var(--muted,#7d6b88);font-size:13px}
+</style>
+<script>
+/* Riva v29 hanger rail + 3D viewer (original) */
+(function(){
+ if(typeof PRODUCTS==='undefined'||!PRODUCTS.length)return;
+ var cta=document.querySelector('.hero-cta');if(!cta)return;
+ var bn=function(){return (typeof lang!=='undefined'?lang:'bn')!=='en';};
+ var wrap=document.createElement('div');wrap.className='hanger-wrap';
+ wrap.innerHTML='<div class="hanger-rail"></div><div class="hanger-scroll" id="hangerScroll"></div><div class="hanger-hint">👈 ডানে-বামে সরিয়ে দেখুন · প্রোডাক্টে চাপ দিলে দাম ও ডিটেইলস 👉</div>';
+ cta.parentNode.insertBefore(wrap,cta);
+ var sc=wrap.querySelector('#hangerScroll');
+ var hook='<div class="hanger-hook"><svg viewBox="0 0 34 30" fill="none" stroke="#8a6425" stroke-width="2.4" stroke-linecap="round"><path d="M17 3a4.5 4.5 0 1 1 4.5 4.5c0 2.5-4.5 3-4.5 6"/><path d="M17 13.5 3 24a2.5 2.5 0 0 0 2 4h24a2.5 2.5 0 0 0 2-4L17 13.5z"/></svg></div>';
+ PRODUCTS.forEach(function(p,i){
+  var b=document.createElement('button');b.type='button';b.className='hanger-item';b.setAttribute('aria-label',p.bn);
+  b.innerHTML=hook+'<div class="hanger-card"><img src="'+p.img+'" alt=""><div class="hanger-name">'+(bn()?p.bn:p.en)+'</div></div>';
+  b.addEventListener('click',function(){
+   var center=sc.scrollLeft+sc.clientWidth/2, bc=b.offsetLeft+b.offsetWidth/2;
+   if(Math.abs(bc-center)>30){sc.scrollTo({left:b.offsetLeft-(sc.clientWidth-b.offsetWidth)/2,behavior:'smooth'});}
+   else openViewer(p);
+  });
+  sc.appendChild(b);
+ });
+ function paint(){
+  var center=sc.scrollLeft+sc.clientWidth/2;
+  sc.querySelectorAll('.hanger-item').forEach(function(el){
+   var d=(el.offsetLeft+el.offsetWidth/2-center)/170;
+   var r=Math.max(-1,Math.min(1,d));
+   el.style.transform='rotateY('+(-r*42)+'deg) translateZ('+(-Math.abs(r)*90)+'px) scale('+(1-Math.abs(r)*0.13)+')';
+   el.style.opacity=1-Math.abs(r)*0.35;
+  });
+ }
+ sc.addEventListener('scroll',function(){requestAnimationFrame(paint);},{passive:true});
+ paint();setTimeout(paint,300);
+ /* viewer */
+ var v=document.createElement('div');v.className='viewer';v.id='prodViewer';
+ v.innerHTML='<div class="viewer-box"><button class="viewer-close" aria-label="Close">✕</button>'
+  +'<div class="stage" id="vStage"><div class="cube" id="vCube"></div></div>'
+  +'<div class="drag-hint">↔ ডানে-বামে টেনে ঘোরান — সামনে · পাশ · পিছন</div>'
+  +'<div class="angle-dots" id="vDots"></div>'
+  +'<h3 id="vName"></h3><div class="vprice" id="vPrice"></div><p class="vdesc" id="vDesc"></p>'
+  +'<button class="vadd" id="vAdd">🛍️ কার্টে যোগ করুন</button></div>';
+ document.body.appendChild(v);
+ var cube=v.querySelector('#vCube'),stage=v.querySelector('#vStage'),cur=null,ang=0;
+ var faces=[['সামনে','front',0],['ডান পাশ','side',90],['পিছন','back',180],['বাম পাশ','side',270]];
+ function buildFaces(p){
+  cube.innerHTML=faces.map(function(f){
+   return '<div class="face '+f[1]+'" style="transform:rotateY('+f[2]+'deg) translateZ(105px)"><img src="'+p.img+'" alt=""><span class="tag">'+f[0]+'</span></div>';
+  }).join('');
+  var dots=v.querySelector('#vDots');
+  dots.innerHTML=faces.map(function(f,i){return '<button type="button" data-a="'+f[2]+'">'+f[0]+'</button>';}).join('');
+  dots.querySelectorAll('button').forEach(function(btn){
+   btn.addEventListener('click',function(){goTo(+btn.getAttribute('data-a'));});
+  });
+ }
+ function apply(){cube.style.transform='rotateY('+ang+'deg)';
+  var idx=((Math.round(-ang/90)%4)+4)%4;
+  v.querySelectorAll('#vDots button').forEach(function(b,i){b.classList.toggle('on',i===idx);});
+ }
+ function goTo(target){
+  var curN=((ang%360)+360)%360, want=((360-target)%360);
+  var diff=((want-curN+540)%360)-180;
+  cube.style.transition='transform .55s cubic-bezier(.2,.8,.2,1)';
+  ang+=diff;apply();
+ }
+ function openViewer(p){
+  cur=p;ang=0;buildFaces(p);
+  cube.style.transition='none';apply();
+  v.querySelector('#vName').textContent=bn()?p.bn:p.en;
+  v.querySelector('#vPrice').innerHTML=(typeof money==='function'?money(p.price):'৳'+p.price)+(p.old?'<s>'+(typeof money==='function'?money(p.old):'৳'+p.old)+'</s>':'');
+  v.querySelector('#vDesc').textContent=bn()?p.dbn:p.den;
+  v.classList.add('open');document.body.style.overflow='hidden';
+ }
+ function closeViewer(){v.classList.remove('open');document.body.style.overflow='';}
+ v.querySelector('.viewer-close').addEventListener('click',closeViewer);
+ v.addEventListener('click',function(e){if(e.target===v)closeViewer();});
+ v.querySelector('#vAdd').addEventListener('click',function(){
+  if(cur&&typeof addCart==='function'){addCart(cur.id,'M',1);closeViewer();if(typeof openCart==='function')openCart();}
+ });
+ var dragX=null,startAng=0;
+ stage.addEventListener('pointerdown',function(e){dragX=e.clientX;startAng=ang;cube.style.transition='none';stage.setPointerCapture(e.pointerId);});
+ stage.addEventListener('pointermove',function(e){if(dragX===null)return;ang=startAng+(e.clientX-dragX)*0.55;apply();});
+ function endDrag(){if(dragX===null)return;dragX=null;
+  cube.style.transition='transform .45s cubic-bezier(.2,.8,.2,1)';
+  ang=Math.round(ang/90)*90;apply();}
+ stage.addEventListener('pointerup',endDrag);stage.addEventListener('pointercancel',endDrag);
+})();
+</script>
 </body>
 </html>
