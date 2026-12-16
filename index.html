@@ -308,4 +308,52 @@ openDetailById=function(id){let i=list.findIndex(p=>p.id===id);
  cur=i;hue=0;angle=0;renderStage();openDetail(cur)};
 applyAngle();
 </script>
+
+<style id="v42">
+html{scroll-behavior:smooth}section[id],footer[id]{scroll-margin-top:84px}
+.topnav{display:flex;gap:6px;overflow-x:auto;padding:8px 14px;background:#fffdfa;border-bottom:1px solid #f0e2ef;position:sticky;top:0;z-index:55;scrollbar-width:none}
+.topnav::-webkit-scrollbar{display:none}
+.topnav a{white-space:nowrap;text-decoration:none;color:var(--plum);font-weight:700;font-size:14px;padding:8px 14px;border-radius:999px;background:#f7ecf5}
+.topnav a:active,.topnav a.on{background:var(--plum);color:#fff}
+.trackbox{display:flex;gap:8px;flex-wrap:wrap}.trackbox input{flex:1;min-width:180px;padding:13px;border:1px solid #e5d3e8;border-radius:14px;font-family:inherit}
+</style>
+<script id="v42js">
+// v42: all pages/sections/navigation work
+(function(){
+ // nav row after header
+ const nav=document.createElement('nav');nav.className='topnav';
+ nav.innerHTML=[['#home','হোম'],['#category','ক্যাটাগরি'],['#modelSec','মডেল'],['#shop','শপ'],['#studio','ডিজাইন স্টুডিও'],['#track','অর্ডার ট্র্যাক'],['#about','আমাদের সম্পর্কে']]
+  .map(x=>`<a href="${x[0]}">${x[1]}</a>`).join('');
+ document.querySelector('header').after(nav);
+ // ids: category=chips area in showroom, studio section
+ const ca=document.createElement('span');ca.id='category';document.getElementById('chips').before(ca);
+ const studio=document.querySelector('.studio');if(studio)studio.closest('section').id='studio';
+ // track + about sections before footer
+ const foot=document.querySelector('footer');foot.id='about';
+ const sec=document.createElement('section');sec.className='sec';sec.id='track';
+ sec.innerHTML=`<h2>অর্ডার ট্র্যাক করুন</h2><p class="lead">অর্ডারের মোবাইল নম্বর দিন, আপনার অর্ডারের অবস্থা দেখুন।</p>
+ <div class="trackbox"><input id="trackPhone" placeholder="মোবাইল নম্বর (01XXXXXXXXX)" inputmode="tel">
+ <button class="buy" style="width:auto;padding:13px 22px" onclick="trackOrder()">ট্র্যাক করুন</button></div><p id="trackMsg"></p>`;
+ foot.before(sec);
+ const about=document.createElement('section');about.className='sec';
+ about.innerHTML=`<h2>আমাদের সম্পর্কে</h2><p class="lead">Riva Fashion — পটুয়াখালী সদরের লেডিস ফ্যাশন শপ। থ্রি-পিস, শাড়ি, কুর্তি, পার্টি ড্রেসসহ সব লেডিস আইটেম সারা বাংলাদেশে ক্যাশ অন ডেলিভারিতে পৌঁছে দিই। WhatsApp 01411109007 • হটলাইন 09649997742</p>`;
+ foot.before(about);
+ // active nav highlight
+ const links=[...nav.querySelectorAll('a')];
+ links.forEach(a=>a.addEventListener('click',()=>{links.forEach(x=>x.classList.remove('on'));a.classList.add('on')}));
+})();
+function trackOrder(){const ph=document.getElementById('trackPhone').value.trim();
+ const msg=document.getElementById('trackMsg');
+ if(!/^01\d{9}$/.test(ph)){msg.textContent='সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন।';return}
+ const orders=JSON.parse(localStorage.getItem('rivaOrders')||'[]');
+ const mine=orders.filter(o=>o.phone===ph);
+ msg.innerHTML=mine.length?mine.map(o=>`অর্ডার ${o.id}: <b>${o.status||'প্রসেসিং'}</b> — মোট ৳${o.total}`).join('<br>')
+  :'এই নম্বরে এই ফোনে কোনো অর্ডার পাওয়া যায়নি। অর্ডারের খবর জানতে WhatsApp 01411109007-এ মেসেজ করুন।';}
+// save order on checkout for tracking
+const _checkout=checkout;
+checkout=function(total){const name=document.getElementById('oName').value,phone=document.getElementById('oPhone').value;
+ _checkout(total);
+ if(name&&phone){const orders=JSON.parse(localStorage.getItem('rivaOrders')||'[]');
+  orders.push({id:'RF'+Date.now().toString().slice(-6),phone,total,status:'অর্ডার গৃহীত'});localStorage.setItem('rivaOrders',JSON.stringify(orders))}};
+</script>
 </body></html>
