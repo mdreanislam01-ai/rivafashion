@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="bn">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>
 /* Microphone permission can only be asked on a secure (https) page:
@@ -667,6 +667,15 @@ img{max-width:100%}
 body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 #rivaImmersive .rv-product-foot,#rivaImmersive .rv-detail{white-space:normal;overflow-wrap:anywhere}
 @media(max-width:640px){#rivaImmersive .rv-room{border-radius:16px;margin:0 8px}#rivaImmersive .rv-head{flex-direction:column;align-items:flex-start}}
+</style><style id="riva-v36-fixes">
+/* v36: readable names, no old design remnants */
+.hero-prod-marquee,.hanger-wrap,.showroom{display:none!important}
+#rivaImmersive .rv-garment{height:320px}
+#rivaImmersive .rv-garment small{bottom:-6px;left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:170px;background:#fffffff2;border:1px solid #e7d7f5;border-radius:99px;padding:6px 12px;font-size:13px;line-height:1.35;color:#2e0a3e;box-shadow:0 6px 16px #2e0a3e22;white-space:normal;overflow-wrap:anywhere;z-index:6}
+#rivaImmersive .rv-product-scene{min-height:430px}
+#rivaImmersive .rv-bay b{font-size:14px;text-align:center;padding:0 6px;line-height:1.35;white-space:normal}
+.card h3,.card .name,.p-card h3{white-space:normal!important;overflow:visible!important;line-height:1.4}
+@media(max-width:650px){#rivaImmersive .rv-garment{height:300px}#rivaImmersive .rv-garment small{font-size:12.5px;max-width:150px}#rivaImmersive .rv-product-scene{min-height:450px}}
 </style></head>
 <body>
 <div class="topbar"><div class="wrap">
@@ -5084,5 +5093,5 @@ h1,h2,h3,.sr-name,.sr-head h2{font-family:'Noto Serif Bengali','Fraunces',serif!
 })();
 </script>
 
-</body>
+<script id="riva-v36-js">(function(){function clean(){document.querySelectorAll('.hero-prod-marquee,.hanger-wrap,.showroom').forEach(function(n){n.remove()})}clean();new MutationObserver(clean).observe(document.body,{childList:true,subtree:true});setTimeout(clean,500);setTimeout(clean,2000);})();</script></body>
 </html>
