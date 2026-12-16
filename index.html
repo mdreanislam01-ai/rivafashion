@@ -4406,5 +4406,55 @@ setModel('female');setLang('bn');tick();setInterval(tick,1000);
  if(grid&&'MutationObserver' in window){new MutationObserver(function(){grid.querySelectorAll('.product:not(.in)').forEach(function(e){e.classList.add('reveal');requestAnimationFrame(function(){e.classList.add('in')})})}).observe(grid,{childList:true})}
 })();
 </script>
+
+<style id="hero-prod-marquee-css">
+/* Riva v26: moving product strip beside hero heading + animated heading (original) */
+.hero-prod-marquee{margin:26px 0 4px;overflow:hidden;position:relative;max-width:100%;
+ -webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);
+ mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.hero-prod-track{display:flex;gap:14px;width:max-content;padding:6px 0 12px;animation:heroProdSlide 30s linear infinite;will-change:transform}
+.hero-prod-marquee:hover .hero-prod-track,.hero-prod-marquee.paused .hero-prod-track{animation-play-state:paused}
+@keyframes heroProdSlide{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.hero-prod-card{flex:0 0 auto;width:118px;text-decoration:none;color:inherit;background:#fff;border:1px solid var(--line,#ead9f2);
+ border-radius:18px;overflow:hidden;box-shadow:0 14px 30px rgba(74,20,110,.14);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.hero-prod-card:hover{transform:translateY(-5px) rotate(-1deg)}
+.hero-prod-card img{width:100%;height:132px;object-fit:cover;object-position:top;display:block}
+.hero-prod-card b{display:block;font-size:12.5px;line-height:1.35;padding:8px 10px 0;font-family:"Hind Siliguri",sans-serif;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero-prod-card span{display:block;font-size:12.5px;font-weight:800;color:var(--purple,#7c2d8e);padding:2px 10px 9px;font-family:Jost,"Hind Siliguri",sans-serif}
+@media(max-width:640px){.hero-prod-card{width:102px}.hero-prod-card img{height:116px}.hero-prod-track{animation-duration:24s}}
+/* animated heading: word reveal + flowing gradient */
+h1 .h-anim{display:inline-block;opacity:0;transform:translateY(26px) rotate(1.5deg);animation:hWordIn .9s cubic-bezier(.2,.8,.2,1) forwards}
+h1 .h-anim.d1{animation-delay:.08s}h1 .h-anim.d2{animation-delay:.28s}h1 .h-anim.d3{animation-delay:.48s}
+@keyframes hWordIn{to{opacity:1;transform:none}}
+h1 .script{background-size:220% auto!important;animation:hGrad 5s ease-in-out infinite}
+@keyframes hGrad{0%,100%{background-position:0% center}50%{background-position:100% center}}
+@media(prefers-reduced-motion:reduce){.hero-prod-track,h1 .script{animation:none}h1 .h-anim{opacity:1;transform:none;animation:none}}
+</style>
+<script>
+/* Riva v26 hero product marquee (original code) */
+(function(){
+ var h1=document.querySelector('.hero h1');
+ if(h1){var parts=h1.querySelectorAll('span');parts.forEach(function(sp,i){sp.classList.add('h-anim','d'+(i+1))});}
+ var cta=document.querySelector('.hero-cta');
+ if(!cta||typeof PRODUCTS==='undefined'||!PRODUCTS.length)return;
+ var wrap=document.createElement('div');wrap.className='hero-prod-marquee';wrap.setAttribute('aria-label','Riva Fashion products');
+ var track=document.createElement('div');track.className='hero-prod-track';
+ function card(p){
+  var a=document.createElement('a');a.className='hero-prod-card';a.href='#shop';
+  var img=document.createElement('img');img.src=p.img;img.alt=p.bn||'';img.loading='lazy';
+  var b=document.createElement('b');b.textContent=p.bn||'';
+  var sp=document.createElement('span');sp.textContent='৳'+Number(p.price).toLocaleString('en-IN');
+  a.appendChild(img);a.appendChild(b);a.appendChild(sp);return a;
+ }
+ /* two identical sets for a seamless -50% loop */
+ for(var r=0;r<2;r++){PRODUCTS.forEach(function(p){track.appendChild(card(p))});}
+ wrap.appendChild(track);
+ cta.parentNode.insertBefore(wrap,cta);
+ /* pause on touch, resume shortly after */
+ var t;wrap.addEventListener('touchstart',function(){wrap.classList.add('paused');clearTimeout(t)},{passive:true});
+ wrap.addEventListener('touchend',function(){t=setTimeout(function(){wrap.classList.remove('paused')},1600)},{passive:true});
+})();
+</script>
 </body>
 </html>
