@@ -676,7 +676,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 #rivaImmersive .rv-bay b{font-size:14px;text-align:center;padding:0 6px;line-height:1.35;white-space:normal}
 .card h3,.card .name,.p-card h3{white-space:normal!important;overflow:visible!important;line-height:1.4}
 @media(max-width:650px){#rivaImmersive .rv-garment{height:300px}#rivaImmersive .rv-garment small{font-size:12.5px;max-width:150px}#rivaImmersive .rv-product-scene{min-height:450px}}
-</style><style id="riva-v37-clean">/* v37 clean rebuild: readable names, nothing cut */
+</style><style id="riva-v38-structure">/* v37 clean rebuild: readable names, nothing cut */
 #rivaImmersive .rv-garment small,#rivaImmersive .rv-name{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;max-width:92%;text-align:center;line-height:1.35}
 .mobile-nav{padding-bottom:env(safe-area-inset-bottom)}
 html,body{overflow-x:hidden}
@@ -4574,7 +4574,7 @@ h1,h2,h3,.sr-name,.sr-head h2{font-family:'Noto Serif Bengali','Fraunces',serif!
  +'<div class="rv-room"><div class="rv-ceiling"></div><div class="rv-floor"></div><div class="rv-backwall"></div><div class="rv-logo">RIVA FASHION</div><div class="rv-track"></div><div class="rv-room-bays"></div><div class="rv-roomhint">'+(bn()?'একটি ক্যাটাগরিতে ট্যাপ করে সেই ঘরে প্রবেশ করুন':'Tap a category to enter that room')+'</div></div>'
  +'<div class="rv-controls"><div class="rv-chips"></div><button class="rv-enter">'+(bn()?'শোরুমে প্রবেশ করুন →':'Enter showroom →')+'</button></div>'
  +'<div class="rv-product-room"><div class="rv-product-scene"><div class="rv-clouds"></div><div class="rv-curved-rail"></div><div class="rv-product-track"></div><div class="rv-detail"></div></div><div class="rv-product-foot"><button class="rv-back">← '+(bn()?'ক্যাটাগরিতে ফিরে যান':'Back to categories')+'</button><span class="rv-instruction">'+(bn()?'পণ্য সরাতে ডানে-বামে সোয়াইপ করুন · সামনে/পেছন দেখতে পণ্যটি ধরে ঘোরান':'Swipe to browse · press and drag a garment to rotate front/back')+'</span></div></div>';
- var hero=document.querySelector('.hero');if(hero&&hero.parentNode)hero.parentNode.insertBefore(root,hero);else document.body.insertBefore(root,document.body.firstChild);
+ var mainEl=document.querySelector('main#home');if(mainEl&&mainEl.parentNode)mainEl.parentNode.insertBefore(root,mainEl);else{var hdr=document.querySelector('header.site');if(hdr&&hdr.parentNode)hdr.parentNode.insertBefore(root,hdr.nextSibling);else document.body.appendChild(root);}
  var bays=root.querySelector('.rv-room-bays'),chips=root.querySelector('.rv-chips'),track=root.querySelector('.rv-product-track'),detail=root.querySelector('.rv-detail');
  function choose(k){activeCat=k;items=pick(k);index=0;selected=null;detail.classList.remove('open');root.classList.add('entered');renderBays();renderChips();renderProducts();root.querySelector('.rv-product-room').scrollIntoView({behavior:'smooth',block:'nearest'});}
  function renderBays(){
