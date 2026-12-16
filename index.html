@@ -4480,5 +4480,47 @@ h2 .script{background:linear-gradient(92deg,#7c2d8e,#e2548a 55%,#c9973f);-webkit
 .hero-prod-card span{color:#a13d8f}
 .sec-head p{line-height:1.8}
 </style>
+
+<style id="riva-v28">
+/* Riva v28: bottom menu bar fix — nothing cut, beautiful icons, safe area (original) */
+@media(max-width:820px){
+ body{padding-bottom:calc(70px + env(safe-area-inset-bottom,0px))}
+ .mobile-nav{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));left:0;right:0;width:100%;
+  box-sizing:border-box;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));
+  background:rgba(255,255,255,.96);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-top:1px solid #f0d7f2;box-shadow:0 -10px 30px rgba(74,20,110,.12);z-index:55}
+ .mobile-nav a,.mobile-nav button{min-width:0;min-height:56px;padding:4px 1px;gap:3px;border-radius:14px;
+  font-size:11px;line-height:1.15;color:#5d4a6e;text-decoration:none;-webkit-tap-highlight-color:transparent}
+ .mobile-nav a:active,.mobile-nav button:active{background:#f7e8fb;color:var(--purple)}
+ .mobile-nav i{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+ .mobile-nav .m-ico{position:relative;display:grid;place-items:center;width:26px;height:26px;color:var(--purple)}
+ .mobile-nav .m-ico svg{width:23px;height:23px;display:block}
+ .mobile-nav .m-badge{position:absolute;top:-6px;right:-10px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;
+  background:linear-gradient(95deg,#a13d8f,#e2548a);color:#fff;font-size:10px;font-weight:800;display:none;place-items:center}
+ .chat-panel{bottom:calc(80px + env(safe-area-inset-bottom,0px));max-height:calc(100dvh - 96px)}
+}
+</style>
+<script>
+/* Riva v28 bottom-nav icons + cart badge (original) */
+(function(){
+ var nav=document.querySelector('.mobile-nav');if(!nav)return;
+ var icons=[
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 11 8.5-7.5L20.5 11"/><path d="M5.5 9.5V20h13V9.5"/></svg>',
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>',
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/></svg>',
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h15l-1.6 9.5H7.2z"/><path d="M6 8 5 3.5H2.5"/><circle cx="9.5" cy="20.5" r="1.5"/><circle cx="17.5" cy="20.5" r="1.5"/></svg>',
+  '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 8.5V6.8c0-.8.5-1 1-1h2.5V2.5H14c-2.8 0-4 2-4 4.3v1.7H7.5v3.4H10v9.6h4v-9.6h2.7l.4-3.4z"/></svg>'];
+ nav.querySelectorAll('a,button').forEach(function(el,i){
+  var sp=el.querySelector('span');if(sp&&icons[i]){sp.className='m-ico';sp.innerHTML=icons[i];}
+ });
+ var cart=document.getElementById('mCart'),src=document.getElementById('cartCount');
+ if(cart&&src){
+  var badge=document.createElement('em');badge.className='m-badge';
+  var ico=cart.querySelector('.m-ico');if(ico)ico.appendChild(badge);
+  function sync(){var n=src.textContent.trim();badge.textContent=n;badge.style.display=(n&&n!=='0')?'grid':'none';}
+  sync();new MutationObserver(sync).observe(src,{childList:true,characterData:true,subtree:true});
+ }
+})();
+</script>
 </body>
 </html>
