@@ -202,4 +202,58 @@ else say("দুঃখিত, ওই বাজেটে মিলল না। �
 function voiceIn(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){alert("এই ব্রাউজারে ভয়েস ইনপুট নেই, লিখে পাঠান");return}
 const r=new R();r.lang="bn-BD";r.onresult=e=>{$("aiIn").value=e.results[0][0].transcript;sendAI()};r.start()}
 chips($("chips"));chips($("chips2"));renderStage();renderGrid();renderStudio();saveCart();
-</script></body></html>
+</script>
+<style id="v40">
+.stage{touch-action:none}.garment img{transition:transform .18s ease-out}
+.vlabel{position:absolute;left:50%;transform:translateX(-50%);bottom:-34px;background:var(--plum);color:#fff;border-radius:999px;padding:4px 14px;font-size:13px;font-weight:700;white-space:nowrap;z-index:30}
+.hint{text-align:center;position:relative;z-index:3;color:#5b4a68;font-size:13px;margin-top:8px}
+.modelbox img{cursor:grab;touch-action:none}.angbtns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.angbtns button{flex:1;border:1px solid #e5d3e8;background:#fff;border-radius:12px;padding:11px 6px;font-weight:700;cursor:pointer;font-family:inherit}
+.angbtns button.on{background:var(--plum);color:#fff}
+</style>
+<script id="v40js">
+// v40: smooth drag coverflow + press-hold rotate front/right/back/left
+let angle=0;const ANG=[["সামনে",0],["ডান পাশ",90],["পিছন",180],["বাম পাশ",270]];
+function angLabel(a){a=((a%360)+360)%360;let b=ANG[0],bd=999;ANG.forEach(x=>{let d=Math.min(Math.abs(a-x[1]),360-Math.abs(a-x[1]));if(d<bd){bd=d;b=x}});return b}
+function applyAngle(){
+ const g=document.querySelectorAll('#track .garment');
+ g.forEach((el,i)=>{const img=el.querySelector('img');let lab=el.querySelector('.vlabel');if(lab)lab.remove();
+  if(list[i]===list[cur]){const a=((angle%360)+360)%360;const flip=(a>90&&a<270)?-1:1;const sq=Math.abs(Math.cos(a*Math.PI/180))*.7+.3;
+   img.style.transform=`rotateY(${a}deg) scaleX(${flip*sq})`;img.style.filter=`drop-shadow(0 18px 16px #5b3a2a33) hue-rotate(${hue}deg) brightness(${a>90&&a<270?.82:1})`;
+   lab=document.createElement('span');lab.className='vlabel';lab.textContent=angLabel(angle)[0];el.appendChild(lab);}});
+ const mi=document.getElementById('modelImg');if(mi){const a=((angle%360)+360)%360;const flip=(a>90&&a<270)?-1:1;const sq=Math.abs(Math.cos(a*Math.PI/180))*.7+.3;
+  mi.style.transform=`rotateY(${a}deg) scaleX(${flip*sq})`;mi.style.filter=`hue-rotate(${hue}deg) brightness(${a>90&&a<270?.82:1})`;}
+ document.querySelectorAll('.angbtns button').forEach(b=>b.classList.toggle('on',+b.dataset.a===angLabel(angle)[1]));
+}
+const _rs=renderStage;renderStage=function(){_rs();applyAngle()};
+const _mv=move;move=function(d){angle=0;_mv(d)};
+function setAngle(a){angle=a;applyAngle()}
+// angle buttons + hint
+document.addEventListener('DOMContentLoaded',()=>{});
+(function(){
+ const mb=document.querySelector('.modelbox');if(mb){const d=document.createElement('div');d.className='angbtns';
+  d.innerHTML=ANG.map(x=>`<button data-a="${x[1]}" onclick="setAngle(${x[1]})">${x[0]}</button>`).join('');mb.after(d);}
+ const st=document.getElementById('stage');const h=document.createElement('p');h.className='hint';
+ h.textContent='ডানে-বামে টেনে পোশাক বদলান • মাঝের পোশাক চেপে ধরে টানলে সামনে-পিছন-ডান-বাম ঘুরবে';st.after(h);
+ let down=null,hold=false,timer=null,dragged=false;
+ st.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,a:angle};dragged=false;hold=false;
+  timer=setTimeout(()=>{hold=true},320);st.setPointerCapture(e.pointerId)});
+ st.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-down.x;
+  if(Math.abs(dx)>8)dragged=true;
+  if(hold){angle=down.a+dx*1.4;applyAngle()}
+  else if(dragged){document.getElementById('track').style.transform=`translateX(${dx*.55}px)`}});
+ st.addEventListener('pointerup',e=>{clearTimeout(timer);if(!down)return;const dx=e.clientX-down.x;
+  document.getElementById('track').style.transform='';
+  if(hold){angle=angLabel(angle)[1];applyAngle()}
+  else if(Math.abs(dx)>42){move(dx<0?1:-1)}
+  down=null;hold=false});
+ st.addEventListener('click',e=>{if(dragged){e.stopPropagation();e.preventDefault();dragged=false}},true);
+ // model drag rotate
+ const mi=document.getElementById('modelImg');let md=null;
+ if(mi){mi.addEventListener('pointerdown',e=>{md={x:e.clientX,a:angle};mi.setPointerCapture(e.pointerId)});
+  mi.addEventListener('pointermove',e=>{if(md){angle=md.a+(e.clientX-md.x)*1.4;applyAngle()}});
+  mi.addEventListener('pointerup',()=>{if(md){angle=angLabel(angle)[1];applyAngle();md=null}});}
+ applyAngle();
+})();
+</script>
+</body></html>
