@@ -29,7 +29,7 @@
 <title>Riva Fashion — Wear Your Style</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Hind+Siliguri:wght@400;500;600;700&family=Jost:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Hind+Siliguri:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=Jost:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
   --purple:#6d28a8; --deep:#3b0764; --violet:#8b3fbf; --lav:#efe3fb; --lav2:#f8f2ff;
@@ -522,6 +522,48 @@ footer a{display:block;padding:6px 0;min-height:36px}footer p{line-height:1.7}
   .toast{bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 }
 @media(prefers-reduced-motion:reduce){.marquee-track{animation:none}html{scroll-behavior:auto}}
+
+/* ===== Riva Fashion design upgrade v25 (2026-12-16, original code) ===== */
+:root{--purple:#7c2d8e;--deep:#2e0a3e;--violet:#a855c7;--lav:#f3e4f7;--lav2:#fdf6ff;--cream:#fff9f2;--ink:#2a1233;--muted:#7d6b88;--gold:#c9973f;--pink:#e2548a;--line:#f0ddf5;--shadow:0 24px 55px rgba(74,20,110,.16)}
+body{background:linear-gradient(180deg,#fff9f2,#fff 30%,#fdf6ff)}
+h1,h2{font-family:"Fraunces","Hind Siliguri",serif;font-weight:700;letter-spacing:-.5px}
+h1 .script,h2 .script{background:linear-gradient(92deg,#7c2d8e,#e2548a 60%,#c9973f);-webkit-background-clip:text;background-clip:text;color:transparent}
+.kicker{display:inline-flex;align-items:center;gap:10px}.kicker:before{content:"";width:34px;height:2px;background:linear-gradient(90deg,var(--pink),var(--gold));border-radius:2px}
+header.site{transition:box-shadow .3s}header.site.scrolled{box-shadow:0 12px 34px rgba(74,20,110,.14)}
+.hero{background:radial-gradient(circle at 88% 12%,#f5d7f2 0 200px,transparent 201px),radial-gradient(circle at 4% 92%,#ffe9d6 0 150px,transparent 151px),linear-gradient(180deg,#fdf2fb,var(--cream))}
+.hero-img{border-radius:999px 999px 30px 30px;border:8px solid #fff;box-shadow:0 34px 70px rgba(74,20,110,.25);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.badge-off{background:linear-gradient(135deg,#e2548a,#7c2d8e);animation:floaty 4s ease-in-out infinite}
+.float-card{animation:floaty 5s ease-in-out infinite reverse;border:1px solid var(--line)}
+@keyframes floaty{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-10px) rotate(1deg)}}
+.btn-primary,.add{background:linear-gradient(92deg,#2e0a3e,#7c2d8e 55%,#e2548a);background-size:180% 100%;transition:background-position .45s,transform .2s,box-shadow .3s}
+.btn-primary:hover,.add:hover{background-position:100% 0;transform:translateY(-2px);box-shadow:0 14px 30px rgba(124,45,142,.35)}
+.btn-ghost{transition:.25s}.btn-ghost:hover{border-color:var(--pink);color:var(--pink);transform:translateY(-2px)}
+.marquee{background:linear-gradient(90deg,#2e0a3e,#7c2d8e,#2e0a3e)}
+.cats{scrollbar-width:none}.cats::-webkit-scrollbar{display:none}
+.cat{border-radius:26px;transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
+.cat:hover{transform:translateY(-7px) rotate(-1deg)}
+.cat img{border:4px solid #fff;box-shadow:0 10px 24px rgba(74,20,110,.18)}
+.product{border-radius:28px;transition:transform .4s cubic-bezier(.2,.8,.2,1),box-shadow .4s}
+.product:hover{transform:translateY(-8px)}
+.product .p-img img{transition:transform .8s cubic-bezier(.2,.8,.2,1)}
+.product:hover .p-img img{transform:scale(1.09)}
+.p-badge{background:linear-gradient(92deg,#e2548a,#c9973f)}
+.price b{font-family:"Fraunces",serif;color:#7c2d8e}
+.tab{transition:.25s}.tab.active{background:linear-gradient(92deg,#2e0a3e,#7c2d8e);border-color:transparent}
+.perk{border-radius:26px;transition:transform .35s,box-shadow .35s}.perk:hover{transform:translateY(-6px);box-shadow:var(--shadow)}
+.perk .ic{background:linear-gradient(135deg,#f3e4f7,#ffe3ee)}
+.sale-box{border-radius:40px;box-shadow:0 30px 65px rgba(46,10,62,.35)}
+.about{background:linear-gradient(135deg,#2e0a3e,#571b6e 60%,#7c2d8e)}
+footer{background:linear-gradient(180deg,#2e0a3e,#1c0626)}
+.reveal{opacity:0;transform:translateY(34px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
+.reveal.in{opacity:1;transform:none}
+@media(max-width:760px){
+ .cats{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 2px 16px;margin-inline:-16px;padding-inline:16px}
+ .cat{flex:0 0 128px;scroll-snap-align:start}
+ .grid{gap:14px}.product{border-radius:22px}
+ h1{font-size:clamp(38px,11vw,54px)}
+}
+@media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.badge-off,.float-card{animation:none}}
 </style>
 </head>
 <body>
@@ -4346,6 +4388,23 @@ function tick(){
 }
 $('year').textContent=new Date().getFullYear();
 setModel('female');setLang('bn');tick();setInterval(tick,1000);
+</script>
+
+<script>
+/* Riva design v25: reveal, header shadow, hero tilt (original) */
+(function(){
+ var h=document.querySelector('header.site');
+ addEventListener('scroll',function(){if(h)h.classList.toggle('scrolled',scrollY>10)},{passive:true});
+ var els=document.querySelectorAll('section .sec-head,.cat,.product,.perk,.sale-box,.about,.feature-grid>div');
+ els.forEach(function(e,i){e.classList.add('reveal');e.style.transitionDelay=(i%4)*70+'ms'});
+ if('IntersectionObserver' in window){var io=new IntersectionObserver(function(en){en.forEach(function(x){if(x.isIntersecting){x.target.classList.add('in');io.unobserve(x.target)}})},{threshold:.12});els.forEach(function(e){io.observe(e)})}
+ else els.forEach(function(e){e.classList.add('in')});
+ var hv=document.querySelector('.hero-visual');
+ if(hv&&matchMedia('(hover:hover)').matches){hv.addEventListener('mousemove',function(e){var r=hv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;hv.style.transform='perspective(900px) rotateY('+(x*7)+'deg) rotateX('+(-y*7)+'deg)'});hv.addEventListener('mouseleave',function(){hv.style.transform=''})}
+ /* product grid re-renders: reveal new cards too */
+ var grid=document.querySelector('.grid');
+ if(grid&&'MutationObserver' in window){new MutationObserver(function(){grid.querySelectorAll('.product:not(.in)').forEach(function(e){e.classList.add('reveal');requestAnimationFrame(function(){e.classList.add('in')})})}).observe(grid,{childList:true})}
+})();
 </script>
 </body>
 </html>
