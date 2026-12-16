@@ -256,4 +256,56 @@ document.addEventListener('DOMContentLoaded',()=>{});
  applyAngle();
 })();
 </script>
+
+<style id="v41">
+.ava{animation:avaBob 2.2s ease-in-out infinite;box-shadow:0 0 0 3px #f3d9e8}
+@keyframes avaBob{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4px) scale(1.05)}}
+.ava.talking{animation:avaTalk .45s ease-in-out infinite}
+@keyframes avaTalk{0%,100%{transform:scale(1)}50%{transform:scale(1.12) rotate(-2deg)}}
+.quick{display:flex;gap:6px;flex-wrap:wrap;padding:8px 0}
+.quick button{border:1px solid #e5d3e8;background:#fff;border-radius:999px;padding:7px 12px;font-family:inherit;cursor:pointer;font-size:13px}
+</style>
+<script id="v41js">
+// v41: AI salesman + model truly work
+let voiceOn=true;
+(function(){
+ const panel=document.getElementById('aiPanel');
+ const row=panel.querySelector('.airow');
+ const vb=document.createElement('button');vb.className='hbtn';vb.id='voiceToggle';vb.textContent='🔊';
+ vb.title='ভয়েস চালু/বন্ধ';vb.onclick=()=>{voiceOn=!voiceOn;vb.textContent=voiceOn?'🔊':'🔇';if(!voiceOn)try{speechSynthesis.cancel()}catch(e){}};
+ row.insertBefore(vb,row.children[1]);
+ const q=document.createElement('div');q.className='quick';
+ q.innerHTML=['শাড়ি দেখান','বাজেট ১৫০০','থ্রি-পিস','ডেলিভারি কত?','সাইজ বুঝবো কীভাবে?'].map(t=>`<button onclick="document.getElementById('aiIn').value='${t}';sendAI()">${t}</button>`).join('');
+ panel.querySelector('.msgs').after(q);
+})();
+// voice output with talking avatar + toggle
+const _say=say;
+say=function(t){aiHist.push(t);const m=document.getElementById('msgs');m.innerHTML+=`<div class="msg">${t}</div>`;m.scrollTop=1e6;
+ if(!voiceOn)return;
+ try{const u=new SpeechSynthesisUtterance(t.replace(/<[^>]*>/g,''));u.lang=lang==='bn'?'bn-BD':'en-US';u.rate=.95;
+  const ava=document.querySelector('.ava');u.onstart=()=>ava&&ava.classList.add('talking');u.onend=()=>ava&&ava.classList.remove('talking');
+  speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}};
+// voice input fallback in chat (not just alert)
+voiceIn=function(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!R){say('এই ব্রাউজারে ভয়েস ইনপুট নেই। লিখে পাঠান, আমি উত্তর দিচ্ছি।');return}
+ try{const r=new R();r.lang=lang==='bn'?'bn-BD':'en-US';r.interimResults=false;
+  r.onresult=e=>{document.getElementById('aiIn').value=e.results[0][0].transcript;sendAI()};
+  r.onerror=()=>say('ভয়েস শোনা যায়নি — মাইক অনুমতি দিন অথবা লিখে পাঠান।');
+  r.start();say('শুনছি... বলুন 🎤')}catch(e){say('ভয়েস চালু হয়নি, লিখে পাঠান।')}};
+// smarter replies: size/color/compare/EN
+const _send=sendAI;
+sendAI=function(){const v=document.getElementById('aiIn').value.trim();
+ if(/সাইজ|size/i.test(v)){document.getElementById('aiIn').value='';document.getElementById('msgs').innerHTML+=`<div class="msg me">${v}</div>`;
+  return say('সাইজ: S=৩৬, M=৩৮, L=৪০, XL=৪২। সাধারণত M সবার হয়। দ্বিধা থাকলে এক সাইজ বড় নিন, বদলে দেওয়া যাবে।')}
+ if(/কালার|রঙ|color|colour/i.test(v)){document.getElementById('aiIn').value='';document.getElementById('msgs').innerHTML+=`<div class="msg me">${v}</div>`;
+  return say('প্রতিটা পোশাকে কালার অপশন আছে — পোশাকে ক্লিক করে কালার বেছে নিন, মডেলেও সেই রঙ দেখাবে।')}
+ _send()};
+// model flip syncs with angle system
+flipModel=function(){setAngle(angle===180?0:180)};
+// detail by id works even if category filtered
+openDetailById=function(id){let i=list.findIndex(p=>p.id===id);
+ if(i<0){cat='সব আইটেম';list=P.slice();chips(document.getElementById('chips'));chips(document.getElementById('chips2'));i=list.findIndex(p=>p.id===id)}
+ cur=i;hue=0;angle=0;renderStage();openDetail(cur)};
+applyAngle();
+</script>
 </body></html>
