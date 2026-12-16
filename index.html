@@ -62,7 +62,7 @@ nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:60;background:#fffdfaf
 nav.bottom a,nav.bottom button{text-align:center;text-decoration:none;color:var(--ink);font-size:12px;font-weight:700;background:none;border:0;cursor:pointer;padding:4px 0;font-family:inherit}
 nav.bottom svg{width:23px;height:23px;display:block;margin:auto}
 @media(min-width:820px){.grid{grid-template-columns:repeat(4,1fr)}.modelwrap{grid-template-columns:1.1fr .9fr}.stage{height:540px}.garment{width:260px;margin-left:-130px}.garment img{height:380px}body{padding-bottom:0}nav.bottom{display:none}}
-</style></head><body>
+section[id],footer[id],span#category{scroll-margin-top:118px}</style></head><body>
 <div class="top">সারা বাংলাদেশে ক্যাশ অন ডেলিভারি — পণ্য হাতে পেয়ে মূল্য পরিশোধ করুন</div>
 <header><div class="logo">R</div><div class="brand"><b>RIVA</b><small>FASHION</small></div><div class="sp"></div>
 <button class="hbtn" onclick="toggleLang()" id="langBtn">English</button>
@@ -93,7 +93,7 @@ nav.bottom svg{width:23px;height:23px;display:block;margin:auto}
 <div style="text-align:center"><img id="stImg" alt="ডিজাইন প্রিভিউ"></div>
 <button class="buy" onclick="saveDesign()">ডিজাইন সেভ করুন</button><p id="stMsg"></p></div></section>
 
-<footer><h2>RIVA FASHION</h2><p>পটুয়াখালী সদর • WhatsApp <a href="https://wa.me/8801411109007">01411109007</a> • হটলাইন 09649997742</p>
+<footer><h2>RIVA FASHION</h2><p>পটুয়াখালী সদর • সংস্করণ v43 • WhatsApp <a href="https://wa.me/8801411109007">01411109007</a> • হটলাইন 09649997742</p>
 <p><a href="https://www.facebook.com/share/1PYdy1DNh8/">Facebook Page</a> • rivafashion.ptk@gmail.com</p></footer>
 
 <aside class="panel" id="detail"></aside>
@@ -311,7 +311,7 @@ applyAngle();
 
 <style id="v42">
 html{scroll-behavior:smooth}section[id],footer[id]{scroll-margin-top:84px}
-.topnav{display:flex;gap:6px;overflow-x:auto;padding:8px 14px;background:#fffdfa;border-bottom:1px solid #f0e2ef;position:sticky;top:0;z-index:55;scrollbar-width:none}
+.topnav{display:flex;gap:6px;overflow-x:auto;padding:8px 14px;background:#fffdfa;border-bottom:1px solid #f0e2ef;position:sticky;top:61px;z-index:49;scrollbar-width:none}
 .topnav::-webkit-scrollbar{display:none}
 .topnav a{white-space:nowrap;text-decoration:none;color:var(--plum);font-weight:700;font-size:14px;padding:8px 14px;border-radius:999px;background:#f7ecf5}
 .topnav a:active,.topnav a.on{background:var(--plum);color:#fff}
@@ -322,7 +322,7 @@ html{scroll-behavior:smooth}section[id],footer[id]{scroll-margin-top:84px}
 (function(){
  // nav row after header
  const nav=document.createElement('nav');nav.className='topnav';
- nav.innerHTML=[['#home','হোম'],['#category','ক্যাটাগরি'],['#modelSec','মডেল'],['#shop','শপ'],['#studio','ডিজাইন স্টুডিও'],['#track','অর্ডার ট্র্যাক'],['#about','আমাদের সম্পর্কে']]
+ nav.innerHTML=[['#home','হোম'],['#category','ক্যাটাগরি'],['#modelSec','মডেল'],['#shop','শপ'],['#studio','ডিজাইন স্টুডিও'],['#orderTrack','অর্ডার ট্র্যাক'],['#about','আমাদের সম্পর্কে']]
   .map(x=>`<a href="${x[0]}">${x[1]}</a>`).join('');
  document.querySelector('header').after(nav);
  // ids: category=chips area in showroom, studio section
@@ -330,7 +330,7 @@ html{scroll-behavior:smooth}section[id],footer[id]{scroll-margin-top:84px}
  const studio=document.querySelector('.studio');if(studio)studio.closest('section').id='studio';
  // track + about sections before footer
  const foot=document.querySelector('footer');foot.id='about';
- const sec=document.createElement('section');sec.className='sec';sec.id='track';
+ const sec=document.createElement('section');sec.className='sec';sec.id='orderTrack';
  sec.innerHTML=`<h2>অর্ডার ট্র্যাক করুন</h2><p class="lead">অর্ডারের মোবাইল নম্বর দিন, আপনার অর্ডারের অবস্থা দেখুন।</p>
  <div class="trackbox"><input id="trackPhone" placeholder="মোবাইল নম্বর (01XXXXXXXXX)" inputmode="tel">
  <button class="buy" style="width:auto;padding:13px 22px" onclick="trackOrder()">ট্র্যাক করুন</button></div><p id="trackMsg"></p>`;
